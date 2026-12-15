@@ -1,0 +1,323 @@
+import Foundation
+
+enum LangPref: String, CaseIterable {
+    case auto
+    case zh
+    case en
+}
+
+enum ResolvedLang {
+    case zh
+    case en
+
+    static func resolve(_ pref: LangPref) -> ResolvedLang {
+        switch pref {
+        case .zh: return .zh
+        case .en: return .en
+        case .auto:
+            let preferred = Locale.preferredLanguages.first?.lowercased() ?? "en"
+            return preferred.hasPrefix("zh") ? .zh : .en
+        }
+    }
+}
+
+struct Messages {
+    let coreTitle: String
+    let running: String
+    let stopped: String
+    let mixedPort: String
+    let traffic: String
+    let copyExportCmd: String
+    let modeRule: String
+    let modeGlobal: String
+    let modeDirect: String
+    let setSystemProxy: String
+    let enhancedModeTun: String
+    let subscriptions: String
+    let defaultProfileName: String
+    let connectionsAndLogs: String
+    let activeCount: (UInt64) -> String
+    let reloadConfig: String
+    let rulesCount: (Int) -> String
+    let openConfigFolder: String
+    let settings: String
+    let quitApp: String
+    let back: String
+    // Core detail
+    let rustCoreTitle: String
+    let runningWithUptime: (String) -> String
+    let protocols: String
+    let totalUpload: String
+    let totalDownload: String
+    let loadedSummary: (Int, Int) -> String
+    let restartCore: String
+    let stopCore: String
+    let startCore: String
+    // Group detail
+    let groupNotFound: String
+    let testAll: String
+    let testing: String
+    let groupHeader: (String, String) -> String
+    let groupMemberPrefix: (String) -> String
+    let nodeFallback: String
+    let timeout: String
+    let unsupported: String
+    let ping: String
+    // Subscriptions
+    let subscriptionsTitle: String
+    let subUrlPlaceholder: String
+    let subNamePlaceholder: String
+    let pasteUrl: String
+    let importSub: String
+    let importingSub: String
+    let localProfileBadge: String
+    let remoteProfileBadge: String
+    let updateProfile: String
+    let updatingProfile: String
+    let deleteProfile: String
+    let quotaUsed: (String, String) -> String
+    let updatedAt: (String) -> String
+    let toastSubUrlRequired: String
+    let toastSubImportFailed: String
+    let toastSubUpdateFailed: String
+    let toastProfileSwitchFailed: String
+    let toastProfileDeleteFailed: String
+    // Activity
+    let activityTitle: String
+    let closeAll: String
+    let clear: String
+    let connectionsTab: (UInt64) -> String
+    let logsTab: (Int) -> String
+    let noConnections: String
+    let noLogs: String
+    // Settings
+    let settingsTitle: String
+    let apply: String
+    let languageLabel: String
+    let langAuto: String
+    let langZh: String
+    let langEn: String
+    let allowLan: String
+    let launchAtLogin: String
+    let portLabel: String
+    let configFileLabel: String
+    let revealInFinder: String
+    let resetDefault: String
+    let saveAndApply: String
+    // Errors
+    let toastStartFailed: String
+    let toastRestartFailed: String
+    let toastSysProxyFailed: String
+    let toastTunFailed: String
+    let toastAllowLanFailed: String
+    let toastPortInvalid: String
+    let toastPortFailed: String
+    let toastLaunchAtLoginFailed: String
+    let toastModeFailed: String
+    let toastSelectFailed: String
+    let toastTestFailed: String
+    let toastNodeUnreachable: (String) -> String
+    let toastReloadFailed: String
+    let toastInvalidYaml: String
+    let toastResetFailed: String
+    let toastOpenFolderFailed: String
+
+    static func forLang(_ lang: ResolvedLang) -> Messages {
+        switch lang {
+        case .zh: return zh
+        case .en: return en
+        }
+    }
+
+    static let zh = Messages(
+        coreTitle: "hiclash 核心",
+        running: "运行中",
+        stopped: "已停止",
+        mixedPort: "混合端口",
+        traffic: "实时流量",
+        copyExportCmd: "复制终端代理命令",
+        modeRule: "规则判断",
+        modeGlobal: "全局连接",
+        modeDirect: "直接连接",
+        setSystemProxy: "设置为系统代理",
+        enhancedModeTun: "增强模式 (TUN)",
+        subscriptions: "订阅管理...",
+        defaultProfileName: "默认配置",
+        connectionsAndLogs: "连接与日志...",
+        activeCount: { "\($0) 活跃" },
+        reloadConfig: "重载配置",
+        rulesCount: { "\($0) 条规则" },
+        openConfigFolder: "打开配置文件夹",
+        settings: "偏好设置...",
+        quitApp: "退出 hiclash",
+        back: "返回",
+        rustCoreTitle: "hiclash Mihomo 内核",
+        runningWithUptime: { "运行中 · 已运行 \($0)" },
+        protocols: "入站协议",
+        totalUpload: "累计上传",
+        totalDownload: "累计下载",
+        loadedSummary: { "\($0) 节点 · \($1) 规则" },
+        restartCore: "重启核心",
+        stopCore: "停止核心",
+        startCore: "启动核心",
+        groupNotFound: "策略组不存在",
+        testAll: "全部测速",
+        testing: "测速中...",
+        groupHeader: { "\($0.uppercased()) · 当前：\($1)" },
+        groupMemberPrefix: { "策略组 · \($0)" },
+        nodeFallback: "节点",
+        timeout: "超时",
+        unsupported: "暂不支持",
+        ping: "测速",
+        subscriptionsTitle: "订阅管理",
+        subUrlPlaceholder: "粘贴 Clash 订阅链接 (https://...)",
+        subNamePlaceholder: "名称（留空自动识别）",
+        pasteUrl: "粘贴",
+        importSub: "导入订阅",
+        importingSub: "导入中...",
+        localProfileBadge: "本地",
+        remoteProfileBadge: "订阅",
+        updateProfile: "更新",
+        updatingProfile: "更新中",
+        deleteProfile: "删除",
+        quotaUsed: { "已用 \($0) / \($1)" },
+        updatedAt: { "更新于 \($0)" },
+        toastSubUrlRequired: "请先输入有效的订阅链接",
+        toastSubImportFailed: "订阅导入失败",
+        toastSubUpdateFailed: "订阅更新失败",
+        toastProfileSwitchFailed: "切换配置失败",
+        toastProfileDeleteFailed: "删除配置失败",
+        activityTitle: "连接与日志",
+        closeAll: "断开全部",
+        clear: "清空",
+        connectionsTab: { "连接 (\($0))" },
+        logsTab: { "日志 (\($0))" },
+        noConnections: "暂无代理连接",
+        noLogs: "暂无日志",
+        settingsTitle: "偏好设置",
+        apply: "应用",
+        languageLabel: "界面语言",
+        langAuto: "跟随系统",
+        langZh: "简体中文",
+        langEn: "English",
+        allowLan: "允许局域网连接",
+        launchAtLogin: "开机自启",
+        portLabel: "混合端口",
+        configFileLabel: "YAML 配置文件",
+        revealInFinder: "打开目录",
+        resetDefault: "恢复默认",
+        saveAndApply: "保存并应用",
+        toastStartFailed: "代理核心启动失败",
+        toastRestartFailed: "核心重启失败",
+        toastSysProxyFailed: "系统代理切换失败",
+        toastTunFailed: "增强模式需要管理员 (root) 权限创建 macOS utun 虚拟网卡",
+        toastAllowLanFailed: "局域网监听切换失败",
+        toastPortInvalid: "端口号必须在 1 - 65535 之间",
+        toastPortFailed: "端口修改失败",
+        toastLaunchAtLoginFailed: "开机自启设置失败",
+        toastModeFailed: "出站模式切换失败",
+        toastSelectFailed: "节点切换失败",
+        toastTestFailed: "延迟测速失败",
+        toastNodeUnreachable: { "\($0) 不可达" },
+        toastReloadFailed: "配置重载失败",
+        toastInvalidYaml: "YAML 配置格式错误",
+        toastResetFailed: "恢复默认失败",
+        toastOpenFolderFailed: "无法打开配置文件夹"
+    )
+
+    static let en = Messages(
+        coreTitle: "hiclash Core",
+        running: "Running",
+        stopped: "Stopped",
+        mixedPort: "Mixed Port",
+        traffic: "Traffic",
+        copyExportCmd: "Copy export command",
+        modeRule: "Rule",
+        modeGlobal: "Global",
+        modeDirect: "Direct",
+        setSystemProxy: "Set as system proxy",
+        enhancedModeTun: "Enhanced Mode (TUN)",
+        subscriptions: "Subscriptions...",
+        defaultProfileName: "Default",
+        connectionsAndLogs: "Connections & Logs...",
+        activeCount: { "\($0) active" },
+        reloadConfig: "Reload Config",
+        rulesCount: { "\($0) rules" },
+        openConfigFolder: "Open Config Folder",
+        settings: "Settings...",
+        quitApp: "Quit hiclash",
+        back: "Back",
+        rustCoreTitle: "hiclash Mihomo Core",
+        runningWithUptime: { "Running · Uptime \($0)" },
+        protocols: "Inbound",
+        totalUpload: "Total Upload",
+        totalDownload: "Total Download",
+        loadedSummary: { "\($0) nodes · \($1) rules" },
+        restartCore: "Restart Core",
+        stopCore: "Stop Core",
+        startCore: "Start Core",
+        groupNotFound: "Group not found",
+        testAll: "Benchmark",
+        testing: "Testing...",
+        groupHeader: { "\($0.uppercased()) · Active: \($1)" },
+        groupMemberPrefix: { "Group · \($0)" },
+        nodeFallback: "Node",
+        timeout: "Timeout",
+        unsupported: "Unsupported",
+        ping: "Ping",
+        subscriptionsTitle: "Subscriptions",
+        subUrlPlaceholder: "Paste Clash subscription URL (https://...)",
+        subNamePlaceholder: "Name (optional)",
+        pasteUrl: "Paste",
+        importSub: "Import",
+        importingSub: "Importing...",
+        localProfileBadge: "Local",
+        remoteProfileBadge: "Sub",
+        updateProfile: "Update",
+        updatingProfile: "...",
+        deleteProfile: "Delete",
+        quotaUsed: { "\($0) / \($1)" },
+        updatedAt: { "Updated \($0)" },
+        toastSubUrlRequired: "Please enter a valid subscription URL",
+        toastSubImportFailed: "Failed to import subscription",
+        toastSubUpdateFailed: "Failed to update subscription",
+        toastProfileSwitchFailed: "Failed to switch profile",
+        toastProfileDeleteFailed: "Failed to delete profile",
+        activityTitle: "Activity",
+        closeAll: "Close All",
+        clear: "Clear",
+        connectionsTab: { "Connections (\($0))" },
+        logsTab: { "Logs (\($0))" },
+        noConnections: "No connections yet",
+        noLogs: "No logs",
+        settingsTitle: "Settings",
+        apply: "Apply",
+        languageLabel: "Language",
+        langAuto: "System",
+        langZh: "简体中文",
+        langEn: "English",
+        allowLan: "Allow Connect from LAN",
+        launchAtLogin: "Launch at Login",
+        portLabel: "Mixed Port",
+        configFileLabel: "YAML Configuration",
+        revealInFinder: "Reveal",
+        resetDefault: "Reset Default",
+        saveAndApply: "Save & Apply",
+        toastStartFailed: "Failed to start proxy core",
+        toastRestartFailed: "Failed to restart core",
+        toastSysProxyFailed: "Failed to toggle system proxy",
+        toastTunFailed: "TUN mode requires root privileges to open macOS utun",
+        toastAllowLanFailed: "Failed to toggle Allow LAN",
+        toastPortInvalid: "Port must be between 1 and 65535",
+        toastPortFailed: "Failed to update port",
+        toastLaunchAtLoginFailed: "Failed to update Launch at Login",
+        toastModeFailed: "Failed to switch mode",
+        toastSelectFailed: "Failed to select node",
+        toastTestFailed: "Latency test failed",
+        toastNodeUnreachable: { "\($0) unreachable" },
+        toastReloadFailed: "Failed to reload config",
+        toastInvalidYaml: "Invalid YAML configuration",
+        toastResetFailed: "Failed to reset default config",
+        toastOpenFolderFailed: "Failed to open config folder"
+    )
+}

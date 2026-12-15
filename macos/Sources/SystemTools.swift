@@ -1,0 +1,272 @@
+import AppKit
+import Darwin
+import Foundation
+
+enum SystemTools {
+    static let launchAgentLabel = "com.example.hiclash"
+
+    static var configDir: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".config", isDirectory: true)
+            .appendingPathComponent("hiclash", isDirectory: true)
+    }
+
+    static var profilesDir: URL {
+        configDir.appendingPathComponent("profiles", isDirectory: true)
+    }
+
+    static var configYamlURL: URL {
+        configDir.appendingPathComponent("config.yaml")
+    }
+
+    static var runtimeYamlURL: URL {
+        configDir.appendingPathComponent("runtime.yaml")
+    }
+
+    static var prefsURL: URL {
+        configDir.appendingPathComponent("prefs.json")
+    }
+
+    static var profilesIndexURL: URL {
+        configDir.appendingPathComponent("profiles.json")
+    }
+
+    static var launchAgentPlistURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/\(launchAgentLabel).plist")
+    }
+
+    static func ensureConfigDirs() {
+        try? FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: profilesDir, withIntermediateDirectories: true)
+    }
+
+    static func loadPrefs() -> UserPrefs {
+        guard let data = try? Data(contentsOf: prefsURL),
+              let prefs = try? JSONDecoder().decode(UserPrefs.self, from: data) else {
+            return UserPrefs()
+        }
+        return prefs
+    }
+
+    static func savePrefs(_ prefs: UserPrefs) {
+        ensureConfigDirs()
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? enc.encode(prefs) {
+            try? data.write(to: prefsURL, options: .atomic)
+        }
+    }
+
+    static func openConfigDir() -> Result<Void, Error> {
+        ensureConfigDirs()
+        NSWorkspace.shared.open(configDir)
+        return .success(())
+    }
+
+    // MARK: - Launch at Login (~/Library/LaunchAgents)
+
+    static var isLaunchAtLoginEnabled: Bool {
+        FileManager.default.fileExists(atPath: launchAgentPlistURL.path)
+    }
+
+    static func setLaunchAtLogin(_ enable: Bool) throws -> Bool {
+        let url = launchAgentPlistURL
+        if !enable {
+            if FileManager.default.fileExists(atPath: url.path) {
+                try FileManager.default.removeItem(at: url)
+            }
+            return false
+        }
+
+        let currentExe = Bundle.main.executablePath ?? ProcessInfo.processInfo.arguments[0]
+        let targetExe: String
+        if currentExe.contains(".app/Contents/MacOS/") {
+            targetExe = currentExe
+        } else if FileManager.default.fileExists(atPath: "/Applications/hiclash.app/Contents/MacOS/hiclash") {
+            targetExe = "/Applications/hiclash.app/Contents/MacOS/hiclash"
+        } else {
+            targetExe = currentExe
+        }
+
+        let escaped = targetExe
+            .replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
+
+        let plist = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+          <key>Label</key>
+          <string>\(launchAgentLabel)</string>
+          <key>ProgramArguments</key>
+          <array>
+            <string>\(escaped)</string>
+          </array>
+          <key>RunAtLoad</key>
+          <true/>
+          <key>KeepAlive</key>
+          <false/>
+          <key>LimitLoadToSessionType</key>
+          <string>Aqua</string>
+          <key>ProcessType</key>
+          <string>Interactive</string>
+        </dict>
+        </plist>
+        """
+
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try plist.write(to: url, atomically: true, encoding: .utf8)
+        return true
+    }
+
+    // MARK: - macOS System Proxy (networksetup)
+
+    static func setSystemProxy(enable: Bool, host: String, port: Int) throws -> String {
+        let service = try detectPrimaryNetworkService()
+        let portStr = String(port)
+        if enable {
+            try runCommand("/usr/sbin/networksetup", ["-setwebproxy", service, host, portStr])
+            try runCommand("/usr/sbin/networksetup", ["-setsecurewebproxy", service, host, portStr])
+            try runCommand("/usr/sbin/networksetup", ["-setsocksfirewallproxy", service, host, portStr])
+            try runCommand("/usr/sbin/networksetup", ["-setwebproxystate", service, "on"])
+            try runCommand("/usr/sbin/networksetup", ["-setsecurewebproxystate", service, "on"])
+            try runCommand("/usr/sbin/networksetup", ["-setsocksfirewallproxystate", service, "on"])
+        } else {
+            _ = try? runCommand("/usr/sbin/networksetup", ["-setwebproxystate", service, "off"])
+            _ = try? runCommand("/usr/sbin/networksetup", ["-setsecurewebproxystate", service, "off"])
+            _ = try? runCommand("/usr/sbin/networksetup", ["-setsocksfirewallproxystate", service, "off"])
+        }
+        return service
+    }
+
+    private static func detectPrimaryNetworkService() throws -> String {
+        // 1. Default route device (e.g. en0)
+        var defaultDev: String?
+        if let routeOut = try? runCommand("/sbin/route", ["-n", "get", "default"]) {
+            for line in routeOut.split(separator: "\n") {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("interface:") {
+                    defaultDev = trimmed.replacingOccurrences(of: "interface:", with: "")
+                        .trimmingCharacters(in: .whitespaces)
+                    break
+                }
+            }
+        }
+
+        // 2. Map device -> network service name
+        if let dev = defaultDev,
+           let orderOut = try? runCommand("/usr/sbin/networksetup", ["-listnetworkserviceorder"]) {
+            var currentService: String?
+            for line in orderOut.split(separator: "\n") {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("("), let closeIdx = trimmed.firstIndex(of: ")") {
+                    let name = String(trimmed[trimmed.index(after: closeIdx)...]).trimmingCharacters(in: .whitespaces)
+                    if !name.isEmpty && !name.hasPrefix("*") {
+                        currentService = name
+                    }
+                } else if trimmed.contains("Device: \(dev)"), let svc = currentService {
+                    return svc
+                }
+            }
+        }
+
+        // 3. Fallback: Wi-Fi or first active service
+        let listOut = try runCommand("/usr/sbin/networksetup", ["-listallnetworkservices"])
+        let services = listOut
+            .split(separator: "\n")
+            .dropFirst()
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("*") }
+        if let wifi = services.first(where: { $0.caseInsensitiveCompare("Wi-Fi") == .orderedSame }) {
+            return wifi
+        }
+        if let first = services.first {
+            return first
+        }
+        throw NSError(domain: "hiclash", code: 1, userInfo: [NSLocalizedDescriptionKey: "No active macOS network service found"])
+    }
+
+    @discardableResult
+    static func runCommand(_ path: String, _ args: [String]) throws -> String {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: path)
+        proc.arguments = args
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+        try proc.run()
+        proc.waitUntilExit()
+        let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+        let outStr = String(data: outData, encoding: .utf8) ?? ""
+        let errStr = String(data: errData, encoding: .utf8) ?? ""
+        if proc.terminationStatus != 0 {
+            let msg = errStr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? outStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                : errStr.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw NSError(domain: "hiclash", code: Int(proc.terminationStatus), userInfo: [NSLocalizedDescriptionKey: msg.isEmpty ? "Command failed" : msg])
+        }
+        return outStr
+    }
+
+    // MARK: - Port probing helpers
+
+    static func isPortAvailable(_ port: Int, host: String = "127.0.0.1") -> Bool {
+        guard (1...65535).contains(port) else { return false }
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = UInt16(port).bigEndian
+        if host == "0.0.0.0" {
+            addr.sin_addr.s_addr = INADDR_ANY
+        } else {
+            inet_pton(AF_INET, host, &addr.sin_addr)
+        }
+        let res = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return res == 0
+    }
+
+    static func pickEphemeralPort() -> Int {
+        let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return 19090 }
+        defer { Darwin.close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr)
+        let bindRes = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bindRes == 0 else { return 19090 }
+        var bound = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let nameRes = withUnsafeMutablePointer(to: &bound) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.getsockname(fd, $0, &len)
+            }
+        }
+        guard nameRes == 0 else { return 19090 }
+        return Int(UInt16(bigEndian: bound.sin_port))
+    }
+}

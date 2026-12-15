@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Build outputs & downloaded core binaries
+dist/
+macos/bin/
+.build/
+*.dmg
+*.zip
+*.app
