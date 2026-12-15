@@ -40,6 +40,7 @@ struct Messages {
     let reloadConfig: String
     let rulesCount: (Int) -> String
     let openConfigFolder: String
+    let checkForUpdates: String
     let settings: String
     let quitApp: String
     let back: String
@@ -99,6 +100,7 @@ struct Messages {
     let langEn: String
     let allowLan: String
     let launchAtLogin: String
+    let autoCheckUpdates: String
     let portLabel: String
     let configFileLabel: String
     let revealInFinder: String
@@ -121,6 +123,21 @@ struct Messages {
     let toastInvalidYaml: String
     let toastResetFailed: String
     let toastOpenFolderFailed: String
+    // Updates
+    let updateTitle: String
+    let checkingUpdates: String
+    let upToDateShort: String
+    let upToDateFull: String
+    let currentVersionLabel: String
+    let latestVersionLabel: String
+    let releaseNotesLabel: String
+    let noReleaseNotes: String
+    let downloadAndInstall: String
+    let downloadingUpdate: String
+    let verifyingUpdate: String
+    let installingUpdate: String
+    let viewOnGitHub: String
+    let checkAgain: String
 
     static func forLang(_ lang: ResolvedLang) -> Messages {
         switch lang {
@@ -148,6 +165,7 @@ struct Messages {
         reloadConfig: "重载配置",
         rulesCount: { "\($0) 条规则" },
         openConfigFolder: "打开配置文件夹",
+        checkForUpdates: "检查更新...",
         settings: "偏好设置...",
         quitApp: "退出 hiclash",
         back: "返回",
@@ -202,6 +220,7 @@ struct Messages {
         langEn: "English",
         allowLan: "允许局域网连接",
         launchAtLogin: "开机自启",
+        autoCheckUpdates: "自动检查更新",
         portLabel: "混合端口",
         configFileLabel: "YAML 配置文件",
         revealInFinder: "打开目录",
@@ -222,7 +241,21 @@ struct Messages {
         toastReloadFailed: "配置重载失败",
         toastInvalidYaml: "YAML 配置格式错误",
         toastResetFailed: "恢复默认失败",
-        toastOpenFolderFailed: "无法打开配置文件夹"
+        toastOpenFolderFailed: "无法打开配置文件夹",
+        updateTitle: "软件更新",
+        checkingUpdates: "检查中...",
+        upToDateShort: "✓ 最新",
+        upToDateFull: "当前已是最新版本",
+        currentVersionLabel: "当前版本",
+        latestVersionLabel: "最新版本",
+        releaseNotesLabel: "更新日志",
+        noReleaseNotes: "暂无更新说明",
+        downloadAndInstall: "下载并自动更新",
+        downloadingUpdate: "正在下载更新...",
+        verifyingUpdate: "正在校验 SHA-256 与签名...",
+        installingUpdate: "正在替换并重启 hiclash...",
+        viewOnGitHub: "在 GitHub 查看",
+        checkAgain: "重新检查"
     )
 
     static let en = Messages(
@@ -244,6 +277,7 @@ struct Messages {
         reloadConfig: "Reload Config",
         rulesCount: { "\($0) rules" },
         openConfigFolder: "Open Config Folder",
+        checkForUpdates: "Check for Updates...",
         settings: "Settings...",
         quitApp: "Quit hiclash",
         back: "Back",
@@ -298,6 +332,7 @@ struct Messages {
         langEn: "English",
         allowLan: "Allow Connect from LAN",
         launchAtLogin: "Launch at Login",
+        autoCheckUpdates: "Auto Check Updates",
         portLabel: "Mixed Port",
         configFileLabel: "YAML Configuration",
         revealInFinder: "Reveal",
@@ -318,6 +353,20 @@ struct Messages {
         toastReloadFailed: "Failed to reload config",
         toastInvalidYaml: "Invalid YAML configuration",
         toastResetFailed: "Failed to reset default config",
-        toastOpenFolderFailed: "Failed to open config folder"
+        toastOpenFolderFailed: "Failed to open config folder",
+        updateTitle: "Software Update",
+        checkingUpdates: "Checking...",
+        upToDateShort: "✓ Latest",
+        upToDateFull: "You're up to date",
+        currentVersionLabel: "Current",
+        latestVersionLabel: "Latest",
+        releaseNotesLabel: "Release Notes",
+        noReleaseNotes: "No release notes provided.",
+        downloadAndInstall: "Download & Install",
+        downloadingUpdate: "Downloading update...",
+        verifyingUpdate: "Verifying SHA-256 & signature...",
+        installingUpdate: "Installing & relaunching...",
+        viewOnGitHub: "View on GitHub",
+        checkAgain: "Check Again"
     )
 }

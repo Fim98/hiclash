@@ -11,6 +11,7 @@ A lightweight, native macOS Menu Bar Clash client built with **SwiftUI + AppKit*
   - Live mixed-port hot switching (persisted across restarts and subscription updates)
   - macOS System Proxy toggle (`networksetup`) & Allow LAN toggle
   - Launch at Login (`~/Library/LaunchAgents/com.example.hiclash.plist`)
+  - Built-in Auto-Updater: automatically checks GitHub Releases, downloads the matching `arm64`/`x86_64` package with live progress, verifies SHA-256 & code signature, swaps `hiclash.app` atomically, and relaunches
   - Remote subscription manager with traffic quota bar & one-click paste
   - Real-time traffic speed, active connections, streaming logs, and YAML editor
   - Bilingual UI (`简体中文` / `English` / `System`)

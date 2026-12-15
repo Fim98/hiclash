@@ -31,6 +31,8 @@ struct PopoverRootView: View {
                     ActivityView(store: store)
                 case .settings:
                     SettingsView(store: store)
+                case .update:
+                    UpdateView(store: store)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -466,6 +468,46 @@ private struct HomeView: View {
 
                     HoverMenuRow(title: store.t.openConfigFolder) {
                         store.openConfigDir()
+                    }
+
+                    HoverMenuRow(title: store.t.checkForUpdates) {
+                        store.handleCheckUpdatesRowPress()
+                    } trailing: {
+                        switch store.updatePhase {
+                        case .checking:
+                            Text(store.t.checkingUpdates)
+                                .font(.system(size: 11.5))
+                                .foregroundColor(.secondary)
+                        case .upToDate:
+                            Text(store.t.upToDateShort)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundColor(.green)
+                        case .available(let info):
+                            HStack(spacing: 4) {
+                                Text(info.tag)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.accentColor))
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundColor(.secondary.opacity(0.6))
+                            }
+                        case .downloading(_, let prog, _, _):
+                            Text("\(Int(prog * 100))%")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(.accentColor)
+                                .monospacedDigit()
+                        case .verifying, .installing:
+                            Text("...")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(.accentColor)
+                        case .idle, .failed:
+                            Text("v\(AppUpdater.currentVersion)")
+                                .font(.system(size: 11.5))
+                                .foregroundColor(.secondary.opacity(0.8))
+                        }
                     }
 
                     HoverMenuRow(title: store.t.settings) {
@@ -1087,6 +1129,21 @@ private struct SettingsView: View {
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
+
+                            PopoverDivider(inset: 12)
+
+                            // Auto Check Updates
+                            HStack {
+                                Text(store.t.autoCheckUpdates)
+                                    .font(.system(size: 13))
+                                Spacer()
+                                Toggle("", isOn: $store.autoCheckUpdates)
+                                    .toggleStyle(.switch)
+                                    .controlSize(.mini)
+                                    .labelsHidden()
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
                         }
                     }
 
@@ -1118,7 +1175,173 @@ private struct SettingsView: View {
                                 .font(.system(size: 11, design: .monospaced))
                                 .scrollContentBackground(.hidden)
                                 .padding(6)
-                                .frame(height: 165)
+                                .frame(height: 150)
+                        }
+                    }
+                }
+                .padding(14)
+            }
+        }
+    }
+}
+
+// MARK: - 7. Software Update View
+
+private struct UpdateView: View {
+    @ObservedObject var store: AppStore
+
+    private var activeInfo: ReleaseUpdateInfo? {
+        switch store.updatePhase {
+        case .available(let info),
+             .downloading(let info, _, _, _),
+             .verifying(let info),
+             .installing(let info):
+            return info
+        default:
+            return nil
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SubHeader(title: store.t.updateTitle, backLabel: store.t.back) {
+                store.route = .home
+            } trailing: {
+                if let info = activeInfo {
+                    Button(store.t.viewOnGitHub) {
+                        store.openURL(info.htmlURL)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundColor(.accentColor)
+                }
+            }
+
+            ScrollView {
+                VStack(spacing: 12) {
+                    if let info = activeInfo {
+                        GroupedCard {
+                            VStack(spacing: 0) {
+                                HStack(spacing: 12) {
+                                    BrandOrb(running: true)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("hiclash \(info.tag)")
+                                            .font(.system(size: 14.5, weight: .semibold))
+                                        Text("v\(AppUpdater.currentVersion) → \(info.tag) · \(AppUpdater.currentArch)")
+                                            .font(.system(size: 11.5))
+                                            .foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(12)
+
+                                if !info.publishedAt.isEmpty {
+                                    PopoverDivider(inset: 12)
+                                    HStack {
+                                        Text(store.t.latestVersionLabel)
+                                            .font(.system(size: 12))
+                                            .foregroundColor(.secondary)
+                                        Spacer()
+                                        Text(info.publishedAt)
+                                            .font(.system(size: 12))
+                                            .foregroundColor(.secondary)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                }
+                            }
+                        }
+
+                        // Progress / Action Card
+                        switch store.updatePhase {
+                        case .downloading(_, let prog, let rec, let tot):
+                            GroupedCard {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text(store.t.downloadingUpdate)
+                                            .font(.system(size: 12.5, weight: .medium))
+                                        Spacer()
+                                        Text("\(Int(prog * 100))%")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundColor(.accentColor)
+                                            .monospacedDigit()
+                                    }
+                                    ProgressView(value: prog)
+                                        .progressViewStyle(.linear)
+                                    if tot > 0 {
+                                        Text("\(formatBytes(rec)) / \(formatBytes(tot))")
+                                            .font(.system(size: 11))
+                                            .foregroundColor(.secondary)
+                                            .monospacedDigit()
+                                    }
+                                }
+                                .padding(12)
+                            }
+                        case .verifying:
+                            GroupedCard {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                    Text(store.t.verifyingUpdate)
+                                        .font(.system(size: 12.5, weight: .medium))
+                                    Spacer()
+                                }
+                                .padding(12)
+                            }
+                        case .installing:
+                            GroupedCard {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                    Text(store.t.installingUpdate)
+                                        .font(.system(size: 12.5, weight: .medium))
+                                    Spacer()
+                                }
+                                .padding(12)
+                            }
+                        default:
+                            Button {
+                                store.downloadAndInstallUpdate(info)
+                            } label: {
+                                Text(store.t.downloadAndInstall)
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+
+                        // Release Notes
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(store.t.releaseNotesLabel)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(.secondary)
+                                .padding(.horizontal, 2)
+                            GroupedCard {
+                                Text(info.notes.isEmpty ? store.t.noReleaseNotes : info.notes)
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.primary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                            }
+                        }
+                    } else {
+                        GroupedCard {
+                            VStack(spacing: 10) {
+                                BrandOrb(running: true)
+                                Text(store.t.upToDateFull)
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                Text("hiclash v\(AppUpdater.currentVersion)")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                                Button(store.t.checkAgain) {
+                                    Task { await store.checkForUpdates(userInitiated: true) }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(18)
                         }
                     }
                 }

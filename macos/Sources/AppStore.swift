@@ -10,6 +10,7 @@ enum PopoverRoute: Equatable {
     case group(String)
     case activity
     case settings
+    case update
 }
 
 enum ActivityTab: String, CaseIterable {
@@ -43,11 +44,20 @@ final class AppStore: ObservableObject {
     @Published var reloadedOk: Bool = false
     @Published var portSavedOk: Bool = false
     @Published var errorBanner: String? = nil
+    @Published var updatePhase: UpdatePhase = .idle
+    @Published var autoCheckUpdates: Bool {
+        didSet {
+            UserDefaults.standard.set(autoCheckUpdates, forKey: "hiclash.autoCheckUpdates")
+        }
+    }
 
     var onStatusUpdate: ((CoreSnapshot, Messages) -> Void)?
     var onRouteChanged: ((PopoverRoute) -> Void)?
 
     private var timer: Timer?
+    private var autoUpdateTask: Task<Void, Never>?
+    private var upToDateTask: Task<Void, Never>?
+    private var downloadTask: Task<Void, Never>?
     private var errorTask: Task<Void, Never>?
     private var copyTask: Task<Void, Never>?
     private var reloadTask: Task<Void, Never>?
@@ -65,6 +75,11 @@ final class AppStore: ObservableObject {
     init() {
         let savedLang = UserDefaults.standard.string(forKey: "hiclash.lang")
         self.langPref = LangPref(rawValue: savedLang ?? "auto") ?? .auto
+        if UserDefaults.standard.object(forKey: "hiclash.autoCheckUpdates") != nil {
+            self.autoCheckUpdates = UserDefaults.standard.bool(forKey: "hiclash.autoCheckUpdates")
+        } else {
+            self.autoCheckUpdates = true
+        }
         self.yamlDraft = core.getConfigYaml()
         self.portInput = extractPort(from: core.currentListenAddr)
 
@@ -85,10 +100,23 @@ final class AppStore: ObservableObject {
                 await self?.refreshAsync()
             }
         }
+
+        // Silent background update check: 12s after launch, then every 6 hours
+        self.autoUpdateTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            while !Task.isCancelled {
+                if let self, self.autoCheckUpdates {
+                    await self.checkForUpdates(userInitiated: false)
+                }
+                try? await Task.sleep(nanoseconds: 6 * 3600 * 1_000_000_000)
+            }
+        }
     }
 
     deinit {
         timer?.invalidate()
+        autoUpdateTask?.cancel()
+        downloadTask?.cancel()
     }
 
     func refresh() {
@@ -471,5 +499,90 @@ final class AppStore: ObservableObject {
     func quitApp() {
         core.stop()
         NSApp.terminate(nil)
+    }
+
+    // MARK: - Software Updates
+
+    func handleCheckUpdatesRowPress() {
+        switch updatePhase {
+        case .available, .downloading, .verifying, .installing:
+            route = .update
+        case .checking:
+            break
+        case .idle, .upToDate, .failed:
+            Task { [weak self] in
+                await self?.checkForUpdates(userInitiated: true)
+            }
+        }
+    }
+
+    func checkForUpdates(userInitiated: Bool) async {
+        switch updatePhase {
+        case .downloading, .verifying, .installing:
+            return
+        default:
+            break
+        }
+        if userInitiated {
+            updatePhase = .checking
+        }
+        do {
+            if let info = try await AppUpdater.checkLatestRelease() {
+                updatePhase = .available(info)
+                if userInitiated {
+                    route = .update
+                }
+            } else if userInitiated {
+                updatePhase = .upToDate
+                upToDateTask?.cancel()
+                upToDateTask = Task {
+                    try? await Task.sleep(nanoseconds: 2_400_000_000)
+                    if !Task.isCancelled, case .upToDate = self.updatePhase {
+                        self.updatePhase = .idle
+                    }
+                }
+            }
+        } catch {
+            if userInitiated {
+                updatePhase = .failed(error.localizedDescription)
+                showError(error.localizedDescription)
+            }
+        }
+    }
+
+    func downloadAndInstallUpdate(_ info: ReleaseUpdateInfo) {
+        downloadTask?.cancel()
+        updatePhase = .downloading(info, progress: 0, received: 0, total: 0)
+        downloadTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let stagedApp = try await AppUpdater.downloadAndStage(
+                    info: info,
+                    onProgress: { prog, rec, tot in
+                        Task { @MainActor [weak self] in
+                            self?.updatePhase = .downloading(info, progress: prog, received: rec, total: tot)
+                        }
+                    },
+                    onVerifying: {
+                        Task { @MainActor [weak self] in
+                            self?.updatePhase = .verifying(info)
+                        }
+                    }
+                )
+                self.updatePhase = .installing(info)
+                try AppUpdater.installAndRelaunch(stagedApp: stagedApp) {
+                    self.core.stop()
+                }
+            } catch is CancellationError {
+                self.updatePhase = .available(info)
+            } catch {
+                self.updatePhase = .available(info)
+                self.showError(error.localizedDescription)
+            }
+        }
+    }
+
+    func openURL(_ url: URL) {
+        NSWorkspace.shared.open(url)
     }
 }
