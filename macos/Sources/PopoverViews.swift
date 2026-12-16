@@ -556,6 +556,13 @@ private struct CoreDetailView: View {
         VStack(spacing: 0) {
             SubHeader(title: store.t.coreTitle, backLabel: store.t.back) {
                 store.route = .home
+            } trailing: {
+                Button(store.t.resetTrafficStats) {
+                    store.resetTrafficStats()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundColor(.secondary)
             }
             ScrollView {
                 VStack(spacing: 12) {

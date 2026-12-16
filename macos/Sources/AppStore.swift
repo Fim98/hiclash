@@ -393,6 +393,11 @@ final class AppStore: ObservableObject {
         refresh()
     }
 
+    func resetTrafficStats() {
+        core.resetTrafficStats()
+        refresh()
+    }
+
     func pasteSubUrl() {
         if let str = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !str.isEmpty {

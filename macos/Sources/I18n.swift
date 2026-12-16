@@ -50,6 +50,7 @@ struct Messages {
     let protocols: String
     let totalUpload: String
     let totalDownload: String
+    let resetTrafficStats: String
     let loadedSummary: (Int, Int) -> String
     let restartCore: String
     let stopCore: String
@@ -174,6 +175,7 @@ struct Messages {
         protocols: "入站协议",
         totalUpload: "累计上传",
         totalDownload: "累计下载",
+        resetTrafficStats: "清零流量",
         loadedSummary: { "\($0) 节点 · \($1) 规则" },
         restartCore: "重启核心",
         stopCore: "停止核心",
@@ -286,6 +288,7 @@ struct Messages {
         protocols: "Inbound",
         totalUpload: "Total Upload",
         totalDownload: "Total Download",
+        resetTrafficStats: "Reset Stats",
         loadedSummary: { "\($0) nodes · \($1) rules" },
         restartCore: "Restart Core",
         stopCore: "Stop Core",

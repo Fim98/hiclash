@@ -27,6 +27,10 @@ enum SystemTools {
         configDir.appendingPathComponent("prefs.json")
     }
 
+    static var statsURL: URL {
+        configDir.appendingPathComponent("stats.json")
+    }
+
     static var profilesIndexURL: URL {
         configDir.appendingPathComponent("profiles.json")
     }
@@ -55,6 +59,23 @@ enum SystemTools {
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? enc.encode(prefs) {
             try? data.write(to: prefsURL, options: .atomic)
+        }
+    }
+
+    static func loadTrafficStats() -> TrafficStats {
+        guard let data = try? Data(contentsOf: statsURL),
+              let stats = try? JSONDecoder().decode(TrafficStats.self, from: data) else {
+            return TrafficStats()
+        }
+        return stats
+    }
+
+    static func saveTrafficStats(_ stats: TrafficStats) {
+        ensureConfigDirs()
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? enc.encode(stats) {
+            try? data.write(to: statsURL, options: .atomic)
         }
     }
 

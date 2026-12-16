@@ -69,6 +69,11 @@ struct UserPrefs: Codable {
     var allow_lan: Bool?
 }
 
+struct TrafficStats: Codable {
+    var upload_total: UInt64 = 0
+    var download_total: UInt64 = 0
+}
+
 struct CoreSnapshot: Equatable {
     var running: Bool
     var system_proxy: Bool

@@ -19,8 +19,15 @@ final class MihomoCore: @unchecked Sendable {
 
     private var uploadSpeed: UInt64 = 0
     private var downloadSpeed: UInt64 = 0
-    private var uploadTotal: UInt64 = 0
-    private var downloadTotal: UInt64 = 0
+    private var persistedUploadTotal: UInt64 = 0
+    private var persistedDownloadTotal: UInt64 = 0
+    private var sessionUploadTotal: UInt64 = 0
+    private var sessionDownloadTotal: UInt64 = 0
+    private var sessionUploadBaseline: UInt64 = 0
+    private var sessionDownloadBaseline: UInt64 = 0
+    private var lastStatsFlushAt: Date = .distantPast
+    private var lastFlushedUpload: UInt64 = 0
+    private var lastFlushedDownload: UInt64 = 0
     private var logs: [LogEntry] = []
     private var nextLogId: UInt64 = 1
     private var groupOrder: [String] = []
@@ -58,6 +65,11 @@ final class MihomoCore: @unchecked Sendable {
         SystemTools.ensureConfigDirs()
         let prefs = SystemTools.loadPrefs()
         self.allowLan = prefs.allow_lan ?? false
+        let savedStats = SystemTools.loadTrafficStats()
+        self.persistedUploadTotal = savedStats.upload_total
+        self.persistedDownloadTotal = savedStats.download_total
+        self.lastFlushedUpload = savedStats.upload_total
+        self.lastFlushedDownload = savedStats.download_total
 
         let fallbackYaml: String = {
             if let existing = try? String(contentsOf: SystemTools.configYamlURL, encoding: .utf8),
@@ -175,6 +187,10 @@ final class MihomoCore: @unchecked Sendable {
             self.secret = sec
             self.activePort = desiredPort
             self.startedAt = Date()
+            self.sessionUploadTotal = 0
+            self.sessionDownloadTotal = 0
+            self.sessionUploadBaseline = 0
+            self.sessionDownloadBaseline = 0
             self.lastError = nil
         }
 
@@ -219,7 +235,23 @@ final class MihomoCore: @unchecked Sendable {
             pushLog(level: "info", message: "System proxy disabled on stop")
         }
 
-        let procToStop: Process? = lock.withLock {
+        let (procToStop, statsToSave): (Process?, TrafficStats) = lock.withLock {
+            let effUp = self.sessionUploadTotal >= self.sessionUploadBaseline
+                ? self.sessionUploadTotal - self.sessionUploadBaseline
+                : self.sessionUploadTotal
+            let effDn = self.sessionDownloadTotal >= self.sessionDownloadBaseline
+                ? self.sessionDownloadTotal - self.sessionDownloadBaseline
+                : self.sessionDownloadTotal
+            self.persistedUploadTotal &+= effUp
+            self.persistedDownloadTotal &+= effDn
+            self.sessionUploadTotal = 0
+            self.sessionDownloadTotal = 0
+            self.sessionUploadBaseline = 0
+            self.sessionDownloadBaseline = 0
+            self.lastFlushedUpload = self.persistedUploadTotal
+            self.lastFlushedDownload = self.persistedDownloadTotal
+            self.lastStatsFlushAt = Date()
+
             let p = self.process
             self.process = nil
             self.startedAt = nil
@@ -227,8 +259,9 @@ final class MihomoCore: @unchecked Sendable {
             self.downloadSpeed = 0
             self.tunEnabled = false
             self.tunDevice = nil
-            return p
+            return (p, TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal))
         }
+        SystemTools.saveTrafficStats(statsToSave)
 
         if let p = procToStop, p.isRunning {
             p.terminate()
@@ -248,14 +281,32 @@ final class MihomoCore: @unchecked Sendable {
         guard isCurrent else { return }
         trafficTask?.cancel()
         logsTask?.cancel()
-        lock.withLock {
+        let statsToSave: TrafficStats = lock.withLock {
+            let effUp = self.sessionUploadTotal >= self.sessionUploadBaseline
+                ? self.sessionUploadTotal - self.sessionUploadBaseline
+                : self.sessionUploadTotal
+            let effDn = self.sessionDownloadTotal >= self.sessionDownloadBaseline
+                ? self.sessionDownloadTotal - self.sessionDownloadBaseline
+                : self.sessionDownloadTotal
+            self.persistedUploadTotal &+= effUp
+            self.persistedDownloadTotal &+= effDn
+            self.sessionUploadTotal = 0
+            self.sessionDownloadTotal = 0
+            self.sessionUploadBaseline = 0
+            self.sessionDownloadBaseline = 0
+            self.lastFlushedUpload = self.persistedUploadTotal
+            self.lastFlushedDownload = self.persistedDownloadTotal
+            self.lastStatsFlushAt = Date()
+
             self.process = nil
             self.startedAt = nil
             self.uploadSpeed = 0
             self.downloadSpeed = 0
             self.tunEnabled = false
             self.tunDevice = nil
+            return TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal)
         }
+        SystemTools.saveTrafficStats(statsToSave)
     }
 
     var isProcessRunning: Bool {
@@ -272,11 +323,15 @@ final class MihomoCore: @unchecked Sendable {
         let running = isProcessRunning
         let (ctl, sec, baseAddr, baseMode, baseAllowLan, baseSysProxy, baseTun, baseTunDev,
              upSpd, dnSpd, upTot, dnTot, started, store, curLogs, ver, err, order) = lock.withLock {
-            (
+            let effUp = sessionUploadTotal >= sessionUploadBaseline ? sessionUploadTotal - sessionUploadBaseline : sessionUploadTotal
+            let effDn = sessionDownloadTotal >= sessionDownloadBaseline ? sessionDownloadTotal - sessionDownloadBaseline : sessionDownloadTotal
+            return (
                 ctlPort, secret,
                 "\(allowLan ? "0.0.0.0" : "127.0.0.1"):\(activePort)",
                 mode, allowLan, systemProxy, tunEnabled, tunDevice,
-                uploadSpeed, downloadSpeed, uploadTotal, downloadTotal,
+                uploadSpeed, downloadSpeed,
+                persistedUploadTotal &+ effUp,
+                persistedDownloadTotal &+ effDn,
                 startedAt, profileStore, logs, coreVersion, lastError, groupOrder
             )
         }
@@ -337,11 +392,51 @@ final class MihomoCore: @unchecked Sendable {
             }
 
             if let cRoot = await connsObj {
-                totalUp = (cRoot["uploadTotal"] as? NSNumber)?.uint64Value ?? totalUp
-                totalDn = (cRoot["downloadTotal"] as? NSNumber)?.uint64Value ?? totalDn
+                let sessUp = (cRoot["uploadTotal"] as? NSNumber)?.uint64Value
+                let sessDn = (cRoot["downloadTotal"] as? NSNumber)?.uint64Value
+                var statsToFlush: TrafficStats? = nil
                 lock.withLock {
-                    self.uploadTotal = totalUp
-                    self.downloadTotal = totalDn
+                    if let su = sessUp {
+                        if su < self.sessionUploadTotal {
+                            // Mihomo session counter reset (e.g. hot reload): bank previous session delta
+                            let prevEff = self.sessionUploadTotal >= self.sessionUploadBaseline
+                                ? self.sessionUploadTotal - self.sessionUploadBaseline
+                                : self.sessionUploadTotal
+                            self.persistedUploadTotal &+= prevEff
+                            self.sessionUploadBaseline = 0
+                        }
+                        self.sessionUploadTotal = su
+                    }
+                    if let sd = sessDn {
+                        if sd < self.sessionDownloadTotal {
+                            let prevEff = self.sessionDownloadTotal >= self.sessionDownloadBaseline
+                                ? self.sessionDownloadTotal - self.sessionDownloadBaseline
+                                : self.sessionDownloadTotal
+                            self.persistedDownloadTotal &+= prevEff
+                            self.sessionDownloadBaseline = 0
+                        }
+                        self.sessionDownloadTotal = sd
+                    }
+                    let effUp = self.sessionUploadTotal >= self.sessionUploadBaseline
+                        ? self.sessionUploadTotal - self.sessionUploadBaseline
+                        : self.sessionUploadTotal
+                    let effDn = self.sessionDownloadTotal >= self.sessionDownloadBaseline
+                        ? self.sessionDownloadTotal - self.sessionDownloadBaseline
+                        : self.sessionDownloadTotal
+                    totalUp = self.persistedUploadTotal &+ effUp
+                    totalDn = self.persistedDownloadTotal &+ effDn
+
+                    let now = Date()
+                    if (totalUp != self.lastFlushedUpload || totalDn != self.lastFlushedDownload)
+                        && now.timeIntervalSince(self.lastStatsFlushAt) >= 10.0 {
+                        self.lastFlushedUpload = totalUp
+                        self.lastFlushedDownload = totalDn
+                        self.lastStatsFlushAt = now
+                        statsToFlush = TrafficStats(upload_total: totalUp, download_total: totalDn)
+                    }
+                }
+                if let statsToFlush {
+                    SystemTools.saveTrafficStats(statsToFlush)
                 }
                 if let list = cRoot["connections"] as? [[String: Any]] {
                     activeConns = UInt64(list.count)
@@ -539,6 +634,20 @@ final class MihomoCore: @unchecked Sendable {
 
     func clearLogs() {
         lock.withLock { self.logs.removeAll() }
+    }
+
+    func resetTrafficStats() {
+        lock.withLock {
+            self.persistedUploadTotal = 0
+            self.persistedDownloadTotal = 0
+            self.sessionUploadBaseline = self.sessionUploadTotal
+            self.sessionDownloadBaseline = self.sessionDownloadTotal
+            self.lastFlushedUpload = 0
+            self.lastFlushedDownload = 0
+            self.lastStatsFlushAt = Date()
+        }
+        SystemTools.saveTrafficStats(TrafficStats(upload_total: 0, download_total: 0))
+        pushLog(level: "info", message: "Cumulative traffic stats reset")
     }
 
     // MARK: - Config & Profiles
