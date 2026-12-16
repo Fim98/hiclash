@@ -317,6 +317,10 @@ final class MihomoCore: @unchecked Sendable {
         lock.withLock { "\(allowLan ? "0.0.0.0" : "127.0.0.1"):\(activePort)" }
     }
 
+    var currentProxyPort: Int? {
+        lock.withLock { process?.isRunning == true ? activePort : nil }
+    }
+
     // MARK: - Snapshot & Live State
 
     func fetchSnapshot() async -> CoreSnapshot {
@@ -848,7 +852,31 @@ final class MihomoCore: @unchecked Sendable {
         var req = URLRequest(url: url)
         req.setValue("ClashMeta/1.19.35 ClashX/1.118.0", forHTTPHeaderField: "User-Agent")
 
-        let (data, response) = try await subSession.data(for: req)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await subSession.data(for: req)
+        } catch {
+            // If direct fetch fails and Mihomo is running, retry through our own local proxy
+            if let port = currentProxyPort {
+                let cfg = URLSessionConfiguration.ephemeral
+                cfg.timeoutIntervalForRequest = 20
+                cfg.timeoutIntervalForResource = 30
+                cfg.connectionProxyDictionary = [
+                    "HTTPEnable": 1,
+                    "HTTPProxy": "127.0.0.1",
+                    "HTTPPort": port,
+                    "HTTPSEnable": 1,
+                    "HTTPSProxy": "127.0.0.1",
+                    "HTTPSPort": port,
+                ]
+                let proxied = URLSession(configuration: cfg)
+                defer { proxied.finishTasksAndInvalidate() }
+                (data, response) = try await proxied.data(for: req)
+            } else {
+                throw error
+            }
+        }
         guard let http = response as? HTTPURLResponse else {
             throw CoreError("Invalid HTTP response")
         }

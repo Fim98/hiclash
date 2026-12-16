@@ -532,7 +532,7 @@ final class AppStore: ObservableObject {
             updatePhase = .checking
         }
         do {
-            if let info = try await AppUpdater.checkLatestRelease() {
+            if let info = try await AppUpdater.checkLatestRelease(proxyPort: core.currentProxyPort) {
                 updatePhase = .available(info)
                 if userInitiated {
                     route = .update
@@ -563,6 +563,7 @@ final class AppStore: ObservableObject {
             do {
                 let stagedApp = try await AppUpdater.downloadAndStage(
                     info: info,
+                    proxyPort: self.core.currentProxyPort,
                     onProgress: { prog, rec, tot in
                         Task { @MainActor [weak self] in
                             self?.updatePhase = .downloading(info, progress: prog, received: rec, total: tot)
