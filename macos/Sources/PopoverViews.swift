@@ -490,14 +490,6 @@ private struct HomeView: View {
                         }
                     }
 
-                    HoverMenuRow(title: store.t.reloadConfig) {
-                        store.reloadFromDisk()
-                    } trailing: {
-                        Text(store.reloadedOk ? "✓" : store.t.rulesCount(store.snapshot.rules.count))
-                            .font(.system(size: 12, weight: store.reloadedOk ? .semibold : .regular))
-                            .foregroundColor(store.reloadedOk ? .green : .secondary)
-                    }
-
                     HoverMenuRow(title: store.t.checkForUpdates) {
                         store.handleCheckUpdatesRowPress()
                     } trailing: {
@@ -1259,11 +1251,11 @@ private struct SettingsView: View {
                         .buttonStyle(.bordered)
 
                         Button {
-                            store.resetDefaultConfig()
+                            store.reloadFromDisk()
                         } label: {
-                            Text(store.t.resetDefault)
+                            Text(store.reloadedOk ? "✓" : store.t.reloadConfig)
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundColor(.secondary)
+                                .foregroundColor(store.reloadedOk ? .green : .primary)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 6)
                         }
