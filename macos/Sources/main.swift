@@ -9,7 +9,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var activeTrayImage: NSImage?
     private var stoppedTrayImage: NSImage?
     private var lastRunning: Bool?
-    private var lastTitle: String?
     private var lastTooltip: String?
     private var lastHomeHeight: CGFloat = 426
     private var lastPopoverCloseAt: Date = .distantPast
@@ -42,9 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         popover.contentViewController = NSHostingController(rootView: rootView)
 
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let btn = statusItem.button {
-            btn.imagePosition = .imageLeading
+            btn.imagePosition = .imageOnly
+            btn.title = ""
             btn.sendAction(on: [.leftMouseDown, .rightMouseDown])
             btn.target = self
             btn.action = #selector(togglePopover(_:))
@@ -131,8 +131,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func updateStatusBar(snap: CoreSnapshot, msg: Messages) {
         guard let button = statusItem.button else { return }
-        let totalBps = snap.upload_speed + snap.download_speed
-        let title = (snap.running && totalBps > 0) ? " \(formatTinySpeed(totalBps))" : ""
 
         var flags: [String] = []
         if snap.system_proxy { flags.append(msg.setSystemProxy) }
@@ -145,10 +143,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if lastRunning != snap.running {
             lastRunning = snap.running
             button.image = snap.running ? activeTrayImage : stoppedTrayImage
-        }
-        if lastTitle != title {
-            lastTitle = title
-            button.title = title
         }
         if lastTooltip != tip {
             lastTooltip = tip

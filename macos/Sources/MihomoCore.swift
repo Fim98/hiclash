@@ -38,6 +38,15 @@ final class MihomoCore: @unchecked Sendable {
         return URLSession(configuration: cfg)
     }()
 
+    /// Dedicated long-lived session for Mihomo `/traffic` and `/logs` streaming endpoints.
+    private let streamSession: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 60 * 60 * 24 * 365
+        cfg.timeoutIntervalForResource = 60 * 60 * 24 * 365
+        cfg.connectionProxyDictionary = [:]
+        return URLSession(configuration: cfg)
+    }()
+
     private let subSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 20
@@ -776,46 +785,56 @@ final class MihomoCore: @unchecked Sendable {
 
         trafficTask = Task.detached { [weak self] in
             guard let self, let url = URL(string: "http://127.0.0.1:\(ctlPort)/traffic") else { return }
-            var req = URLRequest(url: url)
-            req.timeoutInterval = .infinity
-            req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
-            do {
-                let (bytes, _) = try await self.session.bytes(for: req)
-                for try await line in bytes.lines {
-                    if Task.isCancelled { break }
-                    if let data = line.data(using: .utf8),
-                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                        let up = (obj["up"] as? NSNumber)?.uint64Value ?? 0
-                        let dn = (obj["down"] as? NSNumber)?.uint64Value ?? 0
-                        self.lock.withLock {
-                            self.uploadSpeed = up
-                            self.downloadSpeed = dn
+            while !Task.isCancelled && self.isProcessRunning {
+                var req = URLRequest(url: url)
+                req.timeoutInterval = 60 * 60 * 24 * 365
+                req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
+                do {
+                    let (bytes, _) = try await self.streamSession.bytes(for: req)
+                    for try await line in bytes.lines {
+                        if Task.isCancelled { break }
+                        if let data = line.data(using: .utf8),
+                           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                            let up = (obj["up"] as? NSNumber)?.uint64Value ?? 0
+                            let dn = (obj["down"] as? NSNumber)?.uint64Value ?? 0
+                            self.lock.withLock {
+                                self.uploadSpeed = up
+                                self.downloadSpeed = dn
+                            }
                         }
                     }
+                } catch {
+                    // Reconnect cleanly after sleep/wake or transient EOF
                 }
-            } catch {
-                // Stream ended on stop/restart
+                if !Task.isCancelled && self.isProcessRunning {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
             }
         }
 
         logsTask = Task.detached { [weak self] in
             guard let self, let url = URL(string: "http://127.0.0.1:\(ctlPort)/logs?level=info") else { return }
-            var req = URLRequest(url: url)
-            req.timeoutInterval = .infinity
-            req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
-            do {
-                let (bytes, _) = try await self.session.bytes(for: req)
-                for try await line in bytes.lines {
-                    if Task.isCancelled { break }
-                    if let data = line.data(using: .utf8),
-                       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let payload = obj["payload"] as? String {
-                        let lvl = obj["type"] as? String ?? "info"
-                        self.pushLog(level: lvl, message: payload)
+            while !Task.isCancelled && self.isProcessRunning {
+                var req = URLRequest(url: url)
+                req.timeoutInterval = 60 * 60 * 24 * 365
+                req.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
+                do {
+                    let (bytes, _) = try await self.streamSession.bytes(for: req)
+                    for try await line in bytes.lines {
+                        if Task.isCancelled { break }
+                        if let data = line.data(using: .utf8),
+                           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                           let payload = obj["payload"] as? String {
+                            let lvl = obj["type"] as? String ?? "info"
+                            self.pushLog(level: lvl, message: payload)
+                        }
                     }
+                } catch {
+                    // Reconnect cleanly after sleep/wake or transient EOF
                 }
-            } catch {
-                // Stream ended on stop/restart
+                if !Task.isCancelled && self.isProcessRunning {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                }
             }
         }
     }
