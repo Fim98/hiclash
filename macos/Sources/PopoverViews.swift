@@ -1144,10 +1144,6 @@ private struct SettingsView: View {
         VStack(spacing: 0) {
             SubHeader(title: store.t.settingsTitle, backLabel: store.t.back) {
                 store.route = .home
-            } trailing: {
-                HeaderActionButton(label: store.t.saveAndApply) {
-                    store.applyConfigYaml()
-                }
             }
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -1255,36 +1251,27 @@ private struct SettingsView: View {
                         }
                     }
 
-                    // YAML Editor
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(store.t.configFileLabel)
-                                .font(.system(size: 11.5, weight: .medium))
+                    HStack(spacing: 8) {
+                        Button {
+                            store.openConfigDir()
+                        } label: {
+                            Text(store.t.openConfigFolder)
+                                .font(.system(size: 12, weight: .medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            store.resetDefaultConfig()
+                        } label: {
+                            Text(store.t.resetDefault)
+                                .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(.secondary)
-                            Spacer()
-                            Button(store.t.resetDefault) {
-                                store.resetDefaultConfig()
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11.5))
-                            .foregroundColor(.secondary)
-
-                            Button(store.t.revealInFinder) {
-                                store.openConfigDir()
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .foregroundColor(.accentColor)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
                         }
-                        .padding(.horizontal, 2)
-
-                        GroupedCard {
-                            TextEditor(text: $store.yamlDraft)
-                                .font(.system(size: 11, design: .monospaced))
-                                .scrollContentBackground(.hidden)
-                                .padding(6)
-                                .frame(height: 150)
-                        }
+                        .buttonStyle(.bordered)
                     }
                 }
                 .padding(14)

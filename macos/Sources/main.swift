@@ -55,10 +55,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         store.onRouteChanged = { [weak self] route in
             guard let self else { return }
-            if route == .home {
+            switch route {
+            case .home:
                 self.popover.contentSize = NSSize(width: 296, height: self.lastHomeHeight)
-            } else {
-                self.popover.contentSize = NSSize(width: 296, height: 500)
+            case .settings:
+                self.popover.contentSize = NSSize(width: 296, height: 326)
+            case .core:
+                self.popover.contentSize = NSSize(width: 296, height: 364)
+            default:
+                self.popover.contentSize = NSSize(width: 296, height: 480)
             }
         }
 
