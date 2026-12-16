@@ -1,9 +1,18 @@
 import AppKit
+import CryptoKit
 import Darwin
 import Foundation
 
+struct TunAuthCancelledError: LocalizedError {
+    var errorDescription: String? { "Authorization cancelled" }
+}
+
 enum SystemTools {
     static let launchAgentLabel = "com.example.hiclash"
+    static let privilegedDir = "/Library/Application Support/hiclash"
+    static let privilegedHelperPath = "/Library/Application Support/hiclash/hiclash-helper"
+    static let privilegedMihomoPath = "/Library/Application Support/hiclash/mihomo"
+    static let privilegedStampPath = "/Library/Application Support/hiclash/version.sha256"
 
     static var configDir: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -289,5 +298,120 @@ enum SystemTools {
         }
         guard nameRes == 0 else { return 19090 }
         return Int(UInt16(bigEndian: bound.sin_port))
+    }
+
+    // MARK: - TUN Privileged Helper (One-time Admin Authorization)
+
+    static func computePrivilegedStamp(helperURL: URL, mihomoURL: URL) -> String? {
+        guard let hHash = sha256File(helperURL),
+              let mHash = sha256File(mihomoURL) else {
+            return nil
+        }
+        return "\(hHash):\(mHash)"
+    }
+
+    static func isTunHelperAuthorized(helperURL: URL, mihomoURL: URL) -> Bool {
+        var dirSt = stat()
+        guard lstat(privilegedDir, &dirSt) == 0,
+              (dirSt.st_mode & S_IFMT) == S_IFDIR,
+              dirSt.st_uid == 0,
+              (dirSt.st_mode & (S_IWGRP | S_IWOTH)) == 0 else {
+            return false
+        }
+
+        var helperSt = stat()
+        guard lstat(privilegedHelperPath, &helperSt) == 0,
+              (helperSt.st_mode & S_IFMT) == S_IFREG,
+              helperSt.st_uid == 0,
+              (helperSt.st_mode & S_ISUID) != 0,
+              (helperSt.st_mode & S_IXUSR) != 0,
+              (helperSt.st_mode & (S_IWGRP | S_IWOTH)) == 0 else {
+            return false
+        }
+
+        var mihomoSt = stat()
+        guard lstat(privilegedMihomoPath, &mihomoSt) == 0,
+              (mihomoSt.st_mode & S_IFMT) == S_IFREG,
+              mihomoSt.st_uid == 0,
+              (mihomoSt.st_mode & S_IXUSR) != 0,
+              (mihomoSt.st_mode & (S_IWGRP | S_IWOTH)) == 0 else {
+            return false
+        }
+
+        guard let expected = computePrivilegedStamp(helperURL: helperURL, mihomoURL: mihomoURL),
+              let installed = try? String(contentsOfFile: privilegedStampPath, encoding: .utf8)
+                  .trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return false
+        }
+        return installed == expected
+    }
+
+    static func authorizeTunHelper(helperURL: URL, mihomoURL: URL, prompt: String) throws {
+        guard let stamp = computePrivilegedStamp(helperURL: helperURL, mihomoURL: mihomoURL) else {
+            throw NSError(domain: "hiclash", code: 2, userInfo: [NSLocalizedDescriptionKey: "Failed to hash bundled TUN helper binaries"])
+        }
+
+        func shQuote(_ s: String) -> String {
+            "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        func appleScriptQuote(_ s: String) -> String {
+            s.replacingOccurrences(of: "\\", with: "\\\\")
+             .replacingOccurrences(of: "\"", with: "\\\"")
+        }
+
+        let dirQ = shQuote(privilegedDir)
+        let helperSrcQ = shQuote(helperURL.path)
+        let mihomoSrcQ = shQuote(mihomoURL.path)
+        let helperTmpQ = shQuote("\(privilegedDir)/hiclash-helper.tmp")
+        let mihomoTmpQ = shQuote("\(privilegedDir)/mihomo.tmp")
+        let helperDstQ = shQuote(privilegedHelperPath)
+        let mihomoDstQ = shQuote(privilegedMihomoPath)
+        let stampDstQ = shQuote(privilegedStampPath)
+        let stampQ = shQuote(stamp)
+
+        let shellCmd = [
+            "mkdir -p \(dirQ)",
+            "chown root:wheel \(dirQ)",
+            "chmod 755 \(dirQ)",
+            "cp -f \(helperSrcQ) \(helperTmpQ)",
+            "cp -f \(mihomoSrcQ) \(mihomoTmpQ)",
+            "chown root:wheel \(helperTmpQ) \(mihomoTmpQ)",
+            "chmod 4755 \(helperTmpQ)",
+            "chmod 755 \(mihomoTmpQ)",
+            "mv -f \(helperTmpQ) \(helperDstQ)",
+            "mv -f \(mihomoTmpQ) \(mihomoDstQ)",
+            "printf '%s\\n' \(stampQ) > \(stampDstQ)",
+            "chown root:wheel \(stampDstQ)",
+            "chmod 644 \(stampDstQ)",
+        ].joined(separator: " && ")
+
+        let script = "do shell script \"\(appleScriptQuote(shellCmd))\" with prompt \"\(appleScriptQuote(prompt))\" with administrator privileges"
+        do {
+            _ = try runCommand("/usr/bin/osascript", ["-e", script])
+        } catch {
+            let msg = error.localizedDescription.lowercased()
+            if msg.contains("user canceled") || msg.contains("cancelled") || msg.contains("-128") {
+                throw TunAuthCancelledError()
+            }
+            throw error
+        }
+
+        guard isTunHelperAuthorized(helperURL: helperURL, mihomoURL: mihomoURL) else {
+            throw NSError(domain: "hiclash", code: 3, userInfo: [NSLocalizedDescriptionKey: "TUN helper authorization verification failed"])
+        }
+    }
+
+    private static func sha256File(_ url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while autoreleasepool(invoking: {
+            let chunk = (try? handle.read(upToCount: 1024 * 1024)) ?? Data()
+            if chunk.isEmpty { return false }
+            hasher.update(data: chunk)
+            return true
+        }) {}
+        let digest = hasher.finalize()
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 }

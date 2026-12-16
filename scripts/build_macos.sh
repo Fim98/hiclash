@@ -84,9 +84,19 @@ swiftc \
 
 strip "$MACOS_DIR/hiclash"
 
-echo "==> [3/4] Embedding Mihomo core, macOS AppIcon.icns & menu bar icons..."
+echo "==> [3/4] Embedding Mihomo core, TUN helper, macOS AppIcon.icns & menu bar icons..."
 cp "$MIHOMO_BIN" "$RES_DIR/mihomo"
 chmod 755 "$RES_DIR/mihomo"
+
+clang \
+  -O2 \
+  -Wall -Wextra -Werror \
+  -arch "${SWIFT_ARCH}" \
+  -mmacosx-version-min=13.0 \
+  "$ROOT_DIR/macos/Helper/hiclash-helper.c" \
+  -o "$RES_DIR/hiclash-helper"
+strip "$RES_DIR/hiclash-helper"
+chmod 755 "$RES_DIR/hiclash-helper"
 
 swift -e '
 import AppKit
@@ -152,7 +162,9 @@ if proc.terminationStatus != 0 {
 ' "$ROOT_DIR" "$RES_DIR"
 
 cp "$ROOT_DIR/assets/tray-icon@2x.png" "$RES_DIR/tray-icon@2x.png"
+cp "$ROOT_DIR/assets/tray-icon-core@2x.png" "$RES_DIR/tray-icon-core@2x.png"
 cp "$ROOT_DIR/assets/tray-icon-stopped@2x.png" "$RES_DIR/tray-icon-stopped@2x.png"
+cp "$ROOT_DIR/assets/tray-icon-tun@2x.png" "$RES_DIR/tray-icon-tun@2x.png"
 
 cat > "$CONTENTS/Info.plist" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -193,6 +205,7 @@ EOF
 
 echo "==> [4/4] Ad-hoc signing & verifying dist/hiclash.app..."
 codesign --force --sign - "$RES_DIR/mihomo"
+codesign --force --sign - "$RES_DIR/hiclash-helper"
 codesign --force --deep --sign - "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 

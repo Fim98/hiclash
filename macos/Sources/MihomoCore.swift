@@ -3,6 +3,8 @@ import Foundation
 final class MihomoCore: @unchecked Sendable {
     private let lock = NSLock()
     private var process: Process?
+    private var runningPrivileged: Bool = false
+    private var helperControlPipe: Pipe?
     private var ctlPort: Int = 0
     private var secret: String = ""
     private var startedAt: Date?
@@ -85,6 +87,9 @@ final class MihomoCore: @unchecked Sendable {
         self.groupOrder = Self.extractGroupOrder(from: activeYaml)
         self.activePort = prefs.mixed_port ?? Self.extractYamlPort(from: activeYaml) ?? 17890
         self.mode = Self.extractYamlMode(from: activeYaml) ?? "rule"
+        if prefs.tun_enabled == true && isTunReadyWithoutPrompt() {
+            self.tunEnabled = true
+        }
         pushLog(level: "info", message: "hiclash (Mihomo) initialized")
     }
 
@@ -103,14 +108,49 @@ final class MihomoCore: @unchecked Sendable {
         throw CoreError("Mihomo binary not found inside app bundle")
     }
 
+    private func findHelperBinary() throws -> URL {
+        if let bundled = Bundle.main.url(forResource: "hiclash-helper", withExtension: nil),
+           FileManager.default.isExecutableFile(atPath: bundled.path) {
+            return bundled
+        }
+        let devPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("macos/bin/hiclash-helper")
+        if FileManager.default.isExecutableFile(atPath: devPath.path) {
+            return devPath
+        }
+        throw CoreError("TUN helper binary not found inside app bundle")
+    }
+
+    private func isTunReadyWithoutPrompt() -> Bool {
+        guard let helper = try? findHelperBinary(),
+              let mihomo = try? findMihomoBinary() else {
+            return false
+        }
+        return SystemTools.isTunHelperAuthorized(helperURL: helper, mihomoURL: mihomo)
+    }
+
     // MARK: - Lifecycle
 
-    func start() async throws -> String {
+    func start(privileged: Bool? = nil) async throws -> String {
         if isProcessRunning {
             return currentListenAddr
         }
 
-        let bin = try findMihomoBinary()
+        let wantPrivileged: Bool = {
+            if let explicit = privileged { return explicit }
+            return lock.withLock { tunEnabled } && isTunReadyWithoutPrompt()
+        }()
+
+        let bin: URL
+        if wantPrivileged {
+            bin = URL(fileURLWithPath: SystemTools.privilegedHelperPath)
+            guard FileManager.default.isExecutableFile(atPath: bin.path) else {
+                throw CoreError("Privileged TUN helper is not installed")
+            }
+        } else {
+            bin = try findMihomoBinary()
+        }
+
         let host = lock.withLock { allowLan ? "0.0.0.0" : "127.0.0.1" }
         var desiredPort = lock.withLock { activePort }
 
@@ -130,7 +170,7 @@ final class MihomoCore: @unchecked Sendable {
         let currentYaml = lock.withLock { rawYaml }
         let currentAllowLan = lock.withLock { allowLan }
         let currentMode = lock.withLock { mode }
-        let currentTun = lock.withLock { tunEnabled }
+        let currentTun = wantPrivileged && lock.withLock { tunEnabled }
 
         let runtimeYaml = Self.buildRuntimeYaml(
             from: currentYaml,
@@ -151,6 +191,13 @@ final class MihomoCore: @unchecked Sendable {
             "-secret", sec,
         ]
         proc.currentDirectoryURL = SystemTools.configDir
+
+        var ctrlPipe: Pipe? = nil
+        if wantPrivileged {
+            let p = Pipe()
+            proc.standardInput = p
+            ctrlPipe = p
+        }
 
         let errPipe = Pipe()
         let outPipe = Pipe()
@@ -183,6 +230,8 @@ final class MihomoCore: @unchecked Sendable {
 
         lock.withLock {
             self.process = proc
+            self.runningPrivileged = wantPrivileged
+            self.helperControlPipe = ctrlPipe
             self.ctlPort = ctl
             self.secret = sec
             self.activePort = desiredPort
@@ -209,7 +258,7 @@ final class MihomoCore: @unchecked Sendable {
         }
 
         if !ready {
-            stop()
+            stop(keepSystemProxy: true)
             let detail = errBuffer.snapshot().trimmingCharacters(in: .whitespacesAndNewlines)
             let msg = detail.isEmpty ? "Mihomo failed to start on port \(desiredPort)" : detail
             lock.withLock { self.lastError = msg }
@@ -218,24 +267,25 @@ final class MihomoCore: @unchecked Sendable {
 
         startStreamingTasks(ctlPort: ctl, secret: sec)
         let addr = currentListenAddr
-        pushLog(level: "info", message: "Mihomo \(lock.withLock { coreVersion }) listening on \(addr)")
+        let privTag = wantPrivileged ? " [TUN]" : ""
+        pushLog(level: "info", message: "Mihomo \(lock.withLock { coreVersion })\(privTag) listening on \(addr)")
         return addr
     }
 
-    func stop() {
+    func stop(keepSystemProxy: Bool = false) {
         trafficTask?.cancel()
         trafficTask = nil
         logsTask?.cancel()
         logsTask = nil
 
         let wasSysProxy = lock.withLock { systemProxy }
-        if wasSysProxy {
+        if !keepSystemProxy && wasSysProxy {
             _ = try? SystemTools.setSystemProxy(enable: false, host: "127.0.0.1", port: 0)
             lock.withLock { systemProxy = false }
             pushLog(level: "info", message: "System proxy disabled on stop")
         }
 
-        let (procToStop, statsToSave): (Process?, TrafficStats) = lock.withLock {
+        let (procToStop, wasPrivileged, ctrlPipe, statsToSave): (Process?, Bool, Pipe?, TrafficStats) = lock.withLock {
             let effUp = self.sessionUploadTotal >= self.sessionUploadBaseline
                 ? self.sessionUploadTotal - self.sessionUploadBaseline
                 : self.sessionUploadTotal
@@ -253,26 +303,47 @@ final class MihomoCore: @unchecked Sendable {
             self.lastStatsFlushAt = Date()
 
             let p = self.process
+            let priv = self.runningPrivileged
+            let pipe = self.helperControlPipe
             self.process = nil
+            self.runningPrivileged = false
+            self.helperControlPipe = nil
             self.startedAt = nil
             self.uploadSpeed = 0
             self.downloadSpeed = 0
-            self.tunEnabled = false
-            self.tunDevice = nil
-            return (p, TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal))
+            if !keepSystemProxy {
+                self.tunEnabled = false
+                self.tunDevice = nil
+            }
+            return (p, priv, pipe, TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal))
         }
         SystemTools.saveTrafficStats(statsToSave)
 
         if let p = procToStop, p.isRunning {
-            p.terminate()
-            let deadline = Date().addingTimeInterval(1.5)
-            while p.isRunning && Date() < deadline {
-                Thread.sleep(forTimeInterval: 0.05)
-            }
-            if p.isRunning {
-                kill(p.processIdentifier, SIGKILL)
+            if wasPrivileged {
+                if let w = ctrlPipe?.fileHandleForWriting {
+                    if let data = "STOP\n".data(using: .utf8) {
+                        try? w.write(contentsOf: data)
+                    }
+                    try? w.close()
+                }
+                let deadline = Date().addingTimeInterval(3.2)
+                while p.isRunning && Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+            } else {
+                p.terminate()
+                let deadline = Date().addingTimeInterval(1.5)
+                while p.isRunning && Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+                if p.isRunning {
+                    kill(p.processIdentifier, SIGKILL)
+                }
             }
             pushLog(level: "info", message: "Mihomo core stopped")
+        } else if let w = ctrlPipe?.fileHandleForWriting {
+            try? w.close()
         }
     }
 
@@ -281,7 +352,7 @@ final class MihomoCore: @unchecked Sendable {
         guard isCurrent else { return }
         trafficTask?.cancel()
         logsTask?.cancel()
-        let statsToSave: TrafficStats = lock.withLock {
+        let (ctrlPipe, statsToSave): (Pipe?, TrafficStats) = lock.withLock {
             let effUp = self.sessionUploadTotal >= self.sessionUploadBaseline
                 ? self.sessionUploadTotal - self.sessionUploadBaseline
                 : self.sessionUploadTotal
@@ -298,14 +369,18 @@ final class MihomoCore: @unchecked Sendable {
             self.lastFlushedDownload = self.persistedDownloadTotal
             self.lastStatsFlushAt = Date()
 
+            let pipe = self.helperControlPipe
             self.process = nil
+            self.runningPrivileged = false
+            self.helperControlPipe = nil
             self.startedAt = nil
             self.uploadSpeed = 0
             self.downloadSpeed = 0
             self.tunEnabled = false
             self.tunDevice = nil
-            return TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal)
+            return (pipe, TrafficStats(upload_total: self.persistedUploadTotal, download_total: self.persistedDownloadTotal))
         }
+        try? ctrlPipe?.fileHandleForWriting.close()
         SystemTools.saveTrafficStats(statsToSave)
     }
 
@@ -524,30 +599,106 @@ final class MihomoCore: @unchecked Sendable {
         }
     }
 
-    func setTunMode(_ enable: Bool) async throws {
-        if enable && !isProcessRunning {
-            _ = try await start()
+    func setTunMode(_ enable: Bool, authPrompt: String = "hiclash needs administrator privileges once to enable Enhanced Mode (TUN).") async throws {
+        if enable {
+            let alreadyPrivileged = lock.withLock { process?.isRunning == true && runningPrivileged }
+            if alreadyPrivileged {
+                let (yaml, port, lan, curMode) = lock.withLock {
+                    (rawYaml, activePort, allowLan, mode)
+                }
+                let runtimeYaml = Self.buildRuntimeYaml(
+                    from: yaml,
+                    mixedPort: port,
+                    allowLan: lan,
+                    mode: curMode,
+                    tunEnabled: true
+                )
+                try runtimeYaml.write(to: SystemTools.runtimeYamlURL, atomically: true, encoding: .utf8)
+                try await apiRequest(
+                    method: "PUT",
+                    path: "/configs?force=true",
+                    body: ["path": SystemTools.runtimeYamlURL.path]
+                )
+                lock.withLock {
+                    self.tunEnabled = true
+                    self.tunDevice = "utun"
+                }
+                var prefs = SystemTools.loadPrefs()
+                prefs.tun_enabled = true
+                SystemTools.savePrefs(prefs)
+                pushLog(level: "info", message: "TUN mode enabled")
+                return
+            }
+
+            let helperBin = try findHelperBinary()
+            let mihomoBin = try findMihomoBinary()
+
+            if !SystemTools.isTunHelperAuthorized(helperURL: helperBin, mihomoURL: mihomoBin) {
+                try await Task.detached(priority: .userInitiated) {
+                    try SystemTools.authorizeTunHelper(
+                        helperURL: helperBin,
+                        mihomoURL: mihomoBin,
+                        prompt: authPrompt
+                    )
+                }.value
+                pushLog(level: "info", message: "TUN helper authorized")
+            }
+
+            let wasRunning = isProcessRunning
+            lock.withLock { self.tunEnabled = true }
+            if wasRunning {
+                stop(keepSystemProxy: true)
+            }
+
+            do {
+                _ = try await start(privileged: true)
+            } catch {
+                lock.withLock {
+                    self.tunEnabled = false
+                    self.tunDevice = nil
+                }
+                var prefs = SystemTools.loadPrefs()
+                prefs.tun_enabled = false
+                SystemTools.savePrefs(prefs)
+                if wasRunning {
+                    _ = try? await start(privileged: false)
+                }
+                throw error
+            }
+
+            lock.withLock {
+                self.tunEnabled = true
+                self.tunDevice = "utun"
+            }
+            var prefs = SystemTools.loadPrefs()
+            prefs.tun_enabled = true
+            SystemTools.savePrefs(prefs)
+            pushLog(level: "info", message: "TUN mode enabled (privileged core)")
+        } else {
+            var prefs = SystemTools.loadPrefs()
+            prefs.tun_enabled = false
+            SystemTools.savePrefs(prefs)
+
+            if isProcessRunning {
+                let (yaml, port, lan, curMode) = lock.withLock {
+                    (rawYaml, activePort, allowLan, mode)
+                }
+                let runtimeYaml = Self.buildRuntimeYaml(
+                    from: yaml,
+                    mixedPort: port,
+                    allowLan: lan,
+                    mode: curMode,
+                    tunEnabled: false
+                )
+                try? runtimeYaml.write(to: SystemTools.runtimeYamlURL, atomically: true, encoding: .utf8)
+                try await apiRequest(method: "PATCH", path: "/configs", body: ["tun": ["enable": false]])
+            }
+            lock.withLock {
+                self.tunEnabled = false
+                self.tunDevice = nil
+            }
+            pushLog(level: "info", message: "TUN mode disabled")
         }
-        if enable && geteuid() != 0 {
-            throw CoreError("TUN mode requires administrator (root) privileges to create macOS utun interface")
-        }
-        if isProcessRunning {
-            let tunPayload: [String: Any] = [
-                "tun": [
-                    "enable": enable,
-                    "stack": "mixed",
-                    "auto-route": true,
-                    "auto-detect-interface": true,
-                    "dns-hijack": ["any:53"],
-                ]
-            ]
-            try await apiRequest(method: "PATCH", path: "/configs", body: tunPayload)
-        }
-        lock.withLock {
-            self.tunEnabled = enable
-            self.tunDevice = enable ? "utun" : nil
-        }
-        pushLog(level: "info", message: enable ? "TUN mode enabled" : "TUN mode disabled")
     }
 
     func setAllowLan(_ allow: Bool) async throws {
@@ -1242,19 +1393,27 @@ final class MihomoCore: @unchecked Sendable {
             "port:", "socks-port:", "redir-port:", "tproxy-port:", "mixed-port:",
             "allow-lan:", "bind-address:", "mode:", "external-controller:", "secret:"
         ]
+        var body = stripTopLevelSection(yaml, key: "tun:")
+        let needInjectDns = tunEnabled && !hasEnabledDnsSection(body)
+        if needInjectDns {
+            body = stripTopLevelSection(body, key: "dns:")
+        }
+
         var kept: [String] = []
-        for line in yaml.components(separatedBy: .newlines) {
+        for line in body.components(separatedBy: .newlines) {
             if managedTopKeys.contains(where: { line.hasPrefix($0) }) {
                 continue
             }
             kept.append(line)
         }
+
         var header = """
         mixed-port: \(mixedPort)
         allow-lan: \(allowLan ? "true" : "false")
         mode: \(mode)
         """
-        if tunEnabled && !yaml.contains("\ntun:") && !yaml.hasPrefix("tun:") {
+
+        if tunEnabled {
             header += """
 
             tun:
@@ -1264,9 +1423,86 @@ final class MihomoCore: @unchecked Sendable {
               auto-detect-interface: true
               dns-hijack:
                 - any:53
+                - tcp://any:53
+            """
+            if needInjectDns {
+                header += """
+
+                dns:
+                  enable: true
+                  ipv6: false
+                  enhanced-mode: fake-ip
+                  fake-ip-range: 198.18.0.1/16
+                  fake-ip-filter:
+                    - "*.lan"
+                    - "*.local"
+                    - "localhost.ptlogin2.qq.com"
+                    - "+.stun.*.*"
+                    - "time.*.com"
+                    - "ntp.*.com"
+                  default-nameserver:
+                    - 223.5.5.5
+                    - 119.29.29.29
+                    - 1.1.1.1
+                  nameserver:
+                    - https://doh.pub/dns-query
+                    - https://dns.alidns.com/dns-query
+                    - https://1.1.1.1/dns-query
+                """
+            }
+        } else {
+            header += """
+
+            tun:
+              enable: false
             """
         }
+
         return header + "\n" + kept.joined(separator: "\n") + "\n"
+    }
+
+    private static func stripTopLevelSection(_ yaml: String, key: String) -> String {
+        var result: [String] = []
+        var skipping = false
+        for line in yaml.components(separatedBy: .newlines) {
+            if skipping {
+                let isChildOrBlank = line.isEmpty || line.hasPrefix(" ") || line.hasPrefix("\t") || line.hasPrefix("#")
+                if isChildOrBlank {
+                    continue
+                }
+                skipping = false
+            }
+            if line.hasPrefix(key) {
+                skipping = true
+                continue
+            }
+            result.append(line)
+        }
+        return result.joined(separator: "\n")
+    }
+
+    private static func hasEnabledDnsSection(_ yaml: String) -> Bool {
+        var inDns = false
+        for line in yaml.components(separatedBy: .newlines) {
+            if !inDns {
+                if line.hasPrefix("dns:") {
+                    inDns = true
+                }
+                continue
+            }
+            if !line.isEmpty && !line.hasPrefix(" ") && !line.hasPrefix("\t") && !line.hasPrefix("#") {
+                break
+            }
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("enable:") {
+                let val = trimmed.dropFirst("enable:".count)
+                    .split(separator: "#", maxSplits: 1).first?
+                    .trimmingCharacters(in: .whitespaces)
+                    .lowercased()
+                if val == "true" { return true }
+            }
+        }
+        return false
     }
 
     private static func patchYamlMixedPort(_ yaml: String, port: Int) -> String {

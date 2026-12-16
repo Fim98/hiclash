@@ -413,6 +413,12 @@ private struct HomeView: View {
                             }
                         }
                         Spacer()
+                        if store.togglingTun {
+                            ProgressView()
+                                .controlSize(.mini)
+                                .scaleEffect(0.8)
+                                .padding(.trailing, 4)
+                        }
                         Toggle("", isOn: Binding(
                             get: { store.snapshot.tun_enabled },
                             set: { _ in store.toggleTunMode() }
@@ -420,6 +426,7 @@ private struct HomeView: View {
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .labelsHidden()
+                        .disabled(store.togglingTun)
                     }
                     .padding(.horizontal, 2)
                 }

@@ -1,14 +1,30 @@
 import AppKit
 import SwiftUI
 
+private enum TrayIconLevel: Equatable {
+    case stopped
+    case coreOnly
+    case systemProxy
+    case tun
+
+    static func from(_ snap: CoreSnapshot) -> TrayIconLevel {
+        guard snap.running else { return .stopped }
+        if snap.tun_enabled { return .tun }
+        if snap.system_proxy { return .systemProxy }
+        return .coreOnly
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private var store: AppStore!
-    private var activeTrayImage: NSImage?
     private var stoppedTrayImage: NSImage?
-    private var lastRunning: Bool?
+    private var coreTrayImage: NSImage?
+    private var systemProxyTrayImage: NSImage?
+    private var tunTrayImage: NSImage?
+    private var lastIconLevel: TrayIconLevel?
     private var lastTooltip: String?
     private var lastHomeHeight: CGFloat = 426
     private var lastPopoverCloseAt: Date = .distantPast
@@ -21,8 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         setupMainMenu()
         setupSignalHandlers()
 
-        activeTrayImage = loadTemplateIcon(named: "tray-icon@2x")
         stoppedTrayImage = loadTemplateIcon(named: "tray-icon-stopped@2x")
+        coreTrayImage = loadTemplateIcon(named: "tray-icon-core@2x")
+        systemProxyTrayImage = loadTemplateIcon(named: "tray-icon@2x")
+        tunTrayImage = loadTemplateIcon(named: "tray-icon-tun@2x")
 
         store = AppStore()
         popover = NSPopover()
@@ -145,9 +163,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             ? "hiclash · \(msg.running) (\(snap.listen_addr)) · \(snap.mode.uppercased())\(suffix)"
             : "hiclash · \(msg.stopped) (\(snap.listen_addr))"
 
-        if lastRunning != snap.running {
-            lastRunning = snap.running
-            button.image = snap.running ? activeTrayImage : stoppedTrayImage
+        let level = TrayIconLevel.from(snap)
+        if lastIconLevel != level {
+            lastIconLevel = level
+            switch level {
+            case .stopped:
+                button.image = stoppedTrayImage
+            case .coreOnly:
+                button.image = coreTrayImage ?? systemProxyTrayImage
+            case .systemProxy:
+                button.image = systemProxyTrayImage
+            case .tun:
+                button.image = tunTrayImage ?? systemProxyTrayImage
+            }
         }
         if lastTooltip != tip {
             lastTooltip = tip

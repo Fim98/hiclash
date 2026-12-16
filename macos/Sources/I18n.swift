@@ -117,6 +117,7 @@ struct Messages {
     let toastRestartFailed: String
     let toastSysProxyFailed: String
     let toastTunFailed: String
+    let tunAuthPrompt: String
     let toastAllowLanFailed: String
     let toastPortInvalid: String
     let toastPortFailed: String
@@ -241,7 +242,8 @@ struct Messages {
         toastStartFailed: "代理核心启动失败",
         toastRestartFailed: "核心重启失败",
         toastSysProxyFailed: "系统代理切换失败",
-        toastTunFailed: "增强模式需要管理员 (root) 权限创建 macOS utun 虚拟网卡",
+        toastTunFailed: "增强模式启动失败",
+        tunAuthPrompt: "hiclash 需要一次管理员授权以启用增强模式 (TUN)，授权后无需重复输入密码。",
         toastAllowLanFailed: "局域网监听切换失败",
         toastPortInvalid: "端口号必须在 1 - 65535 之间",
         toastPortFailed: "端口修改失败",
@@ -359,7 +361,8 @@ struct Messages {
         toastStartFailed: "Failed to start proxy core",
         toastRestartFailed: "Failed to restart core",
         toastSysProxyFailed: "Failed to toggle system proxy",
-        toastTunFailed: "TUN mode requires root privileges to open macOS utun",
+        toastTunFailed: "Failed to enable TUN mode",
+        tunAuthPrompt: "hiclash needs a one-time administrator authorization to enable Enhanced Mode (TUN).",
         toastAllowLanFailed: "Failed to toggle Allow LAN",
         toastPortInvalid: "Port must be between 1 and 65535",
         toastPortFailed: "Failed to update port",

@@ -43,6 +43,7 @@ final class AppStore: ObservableObject {
     @Published var copiedProfileId: String? = nil
     @Published var testingTarget: String? = nil
     @Published var copied: Bool = false
+    @Published var togglingTun: Bool = false
     @Published var reloadedOk: Bool = false
     @Published var portSavedOk: Bool = false
     @Published var errorBanner: String? = nil
@@ -208,11 +209,12 @@ final class AppStore: ObservableObject {
     }
 
     func restartCore() {
+        let wasTun = snapshot.tun_enabled
         Task { [weak self] in
             guard let self else { return }
-            self.core.stop()
+            self.core.stop(keepSystemProxy: true)
             do {
-                _ = try await self.core.start()
+                _ = try await self.core.start(privileged: wasTun ? true : nil)
             } catch {
                 self.showError(error.localizedDescription)
             }
@@ -246,13 +248,20 @@ final class AppStore: ObservableObject {
     }
 
     func toggleTunMode() {
+        guard !togglingTun else { return }
         let target = !snapshot.tun_enabled
+        let prompt = t.tunAuthPrompt
+        togglingTun = true
         Task { [weak self] in
             guard let self else { return }
+            defer { self.togglingTun = false }
             do {
-                try await self.core.setTunMode(target)
+                try await self.core.setTunMode(target, authPrompt: prompt)
+            } catch is TunAuthCancelledError {
+                // User cancelled the macOS admin prompt; keep state quiet
             } catch {
-                self.showError(self.t.toastTunFailed)
+                let msg = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+                self.showError(msg.isEmpty ? self.t.toastTunFailed : msg)
             }
             await self.refreshAsync()
         }

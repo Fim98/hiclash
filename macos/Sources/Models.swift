@@ -67,6 +67,7 @@ struct ProfileStore: Codable {
 struct UserPrefs: Codable {
     var mixed_port: Int?
     var allow_lan: Bool?
+    var tun_enabled: Bool?
 }
 
 struct TrafficStats: Codable {
