@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.0.1)"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
       mihomo_version:
         description: "Mihomo core version (e.g. v1.19.35)"
         required: false
@@ -19,13 +19,9 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Package macOS (${{ matrix.arch }})
+  release-macos:
+    name: Package & Publish macOS Release
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
 
     steps:
       - name: Checkout repository
@@ -46,50 +42,21 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "mihomo_version=${MIHOMO_VER}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and package DMG + ZIP
+      - name: Build arm64 & x86_64 DMG + ZIP
         run: |
           chmod +x scripts/build_macos.sh
           ./scripts/build_macos.sh \
-            --arch "${{ matrix.arch }}" \
+            --arch arm64 \
             --version "${{ steps.meta.outputs.version }}" \
             --mihomo-version "${{ steps.meta.outputs.mihomo_version }}" \
             --dmg
-
-      - name: Upload macOS release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.arch }}
-          path: |
-            dist/hiclash-*-macos-${{ matrix.arch }}.dmg
-            dist/hiclash-*-macos-${{ matrix.arch }}.zip
-            dist/hiclash-*-macos-${{ matrix.arch }}.sha256
-
-  publish:
-    name: Publish GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release-artifacts
-          merge-multiple: true
-
-      - name: Combine SHA-256 checksums
-        run: |
-          cat release-artifacts/*.sha256 > release-artifacts/checksums.sha256
-          rm -f release-artifacts/hiclash-*.sha256
-          ls -lh release-artifacts/
-
-      - name: Resolve release tag
-        id: meta
-        run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          fi
+          ./scripts/build_macos.sh \
+            --arch x86_64 \
+            --version "${{ steps.meta.outputs.version }}" \
+            --mihomo-version "${{ steps.meta.outputs.mihomo_version }}" \
+            --dmg
+          cat dist/hiclash-*-macos-*.sha256 > dist/checksums.sha256
+          ls -lh dist/*.dmg dist/*.zip dist/checksums.sha256
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -98,6 +65,8 @@ jobs:
           name: hiclash ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
           files: |
-            release-artifacts/*.dmg
-            release-artifacts/*.zip
-            release-artifacts/checksums.sha256
+            dist/hiclash-*-macos-arm64.dmg
+            dist/hiclash-*-macos-arm64.zip
+            dist/hiclash-*-macos-x86_64.dmg
+            dist/hiclash-*-macos-x86_64.zip
+            dist/checksums.sha256

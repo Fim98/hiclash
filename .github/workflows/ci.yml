@@ -13,28 +13,27 @@ concurrency:
 
 jobs:
   build-macos:
-    name: Build macOS (${{ matrix.arch }})
+    name: Build macOS (arm64 + x86_64)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x86_64]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build hiclash.app (${{ matrix.arch }})
+      - name: Build macOS arm64 & x86_64
         run: |
           chmod +x scripts/build_macos.sh
-          ./scripts/build_macos.sh --arch "${{ matrix.arch }}" --version "0.0.0-${GITHUB_SHA::7}" --dmg
+          VER="0.0.0-${GITHUB_SHA::7}"
+          ./scripts/build_macos.sh --arch arm64 --version "$VER" --dmg
+          ./scripts/build_macos.sh --arch x86_64 --version "$VER" --dmg
+          cat dist/hiclash-*-macos-*.sha256 > dist/checksums.sha256
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hiclash-macos-${{ matrix.arch }}
+          name: hiclash-macos-all
           path: |
-            dist/hiclash-*-macos-${{ matrix.arch }}.dmg
-            dist/hiclash-*-macos-${{ matrix.arch }}.zip
-            dist/hiclash-*-macos-${{ matrix.arch }}.sha256
+            dist/hiclash-*-macos-*.dmg
+            dist/hiclash-*-macos-*.zip
+            dist/checksums.sha256
           retention-days: 14
