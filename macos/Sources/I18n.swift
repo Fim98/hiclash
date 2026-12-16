@@ -76,8 +76,13 @@ struct Messages {
     let remoteProfileBadge: String
     let updateProfile: String
     let updatingProfile: String
+    let updateAll: String
+    let updatingAll: String
+    let renameProfile: String
+    let copySubUrl: String
     let deleteProfile: String
     let quotaUsed: (String, String) -> String
+    let expiresAt: (String) -> String
     let updatedAt: (String) -> String
     let toastSubUrlRequired: String
     let toastSubImportFailed: String
@@ -199,8 +204,13 @@ struct Messages {
         remoteProfileBadge: "订阅",
         updateProfile: "更新",
         updatingProfile: "更新中",
+        updateAll: "全部更新",
+        updatingAll: "更新中...",
+        renameProfile: "重命名",
+        copySubUrl: "复制订阅链接",
         deleteProfile: "删除",
         quotaUsed: { "已用 \($0) / \($1)" },
+        expiresAt: { "到期 \($0)" },
         updatedAt: { "更新于 \($0)" },
         toastSubUrlRequired: "请先输入有效的订阅链接",
         toastSubImportFailed: "订阅导入失败",
@@ -312,8 +322,13 @@ struct Messages {
         remoteProfileBadge: "Sub",
         updateProfile: "Update",
         updatingProfile: "...",
+        updateAll: "Update All",
+        updatingAll: "Updating...",
+        renameProfile: "Rename",
+        copySubUrl: "Copy URL",
         deleteProfile: "Delete",
         quotaUsed: { "\($0) / \($1)" },
+        expiresAt: { "Expires \($0)" },
         updatedAt: { "Updated \($0)" },
         toastSubUrlRequired: "Please enter a valid subscription URL",
         toastSubImportFailed: "Failed to import subscription",

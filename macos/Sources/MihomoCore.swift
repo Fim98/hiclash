@@ -734,15 +734,38 @@ final class MihomoCore: @unchecked Sendable {
     }
 
     func addSubscription(name: String, url rawUrl: String) async throws -> ProfileMeta {
-        let fetched = try await fetchSubscription(rawUrl)
-        let id = "sub-\(Int64(Date().timeIntervalSince1970 * 1000))"
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsedInput = Self.parseSubscriptionInput(rawUrl: rawUrl, rawName: name)
+        let fetched = try await fetchSubscription(parsedInput.url)
+        let trimmedName = parsedInput.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = !trimmedName.isEmpty ? trimmedName : (fetched.suggestedName ?? "Subscription")
 
+        // Validate BEFORE saving or modifying profileStore so invalid configs never leave ghost entries
+        let prefs = SystemTools.loadPrefs()
+        let effectivePort = prefs.mixed_port.flatMap { (1...65535).contains($0) ? $0 : nil }
+            ?? Self.extractYamlPort(from: fetched.yaml)
+            ?? lock.withLock { activePort }
+        let effectiveLan = prefs.allow_lan ?? lock.withLock { allowLan }
+        let effectiveMode = Self.extractYamlMode(from: fetched.yaml) ?? lock.withLock { mode }
+        let effectiveTun = lock.withLock { tunEnabled }
+        let previewRuntime = Self.buildRuntimeYaml(
+            from: fetched.yaml,
+            mixedPort: effectivePort,
+            allowLan: effectiveLan,
+            mode: effectiveMode,
+            tunEnabled: effectiveTun
+        )
+        try validateYamlWithMihomo(previewRuntime)
+
+        // Deduplicate: if a profile with the exact same URL already exists, update it in place
+        let existingId = lock.withLock {
+            self.profileStore.profiles.first(where: { $0.url == parsedInput.url })?.id
+        }
+        let targetId = existingId ?? "sub-\(Int64(Date().timeIntervalSince1970 * 1000))"
+
         let meta = ProfileMeta(
-            id: id,
+            id: targetId,
             name: finalName,
-            url: rawUrl.trimmingCharacters(in: .whitespacesAndNewlines),
+            url: parsedInput.url,
             updated_at: nowHM(),
             node_count: fetched.nodeCount,
             rule_count: fetched.ruleCount,
@@ -752,15 +775,29 @@ final class MihomoCore: @unchecked Sendable {
             expire_ts: fetched.expire
         )
 
-        try Self.saveProfileYaml(id: id, yaml: fetched.yaml)
+        try Self.saveProfileYaml(id: targetId, yaml: fetched.yaml)
         lock.withLock {
-            self.profileStore.profiles.append(meta)
-            self.profileStore.active_id = id
+            if let idx = self.profileStore.profiles.firstIndex(where: { $0.id == targetId }) {
+                var updated = meta
+                if trimmedName.isEmpty {
+                    // Preserve user's existing custom name on duplicate URL re-import
+                    updated.name = self.profileStore.profiles[idx].name
+                }
+                self.profileStore.profiles[idx] = updated
+            } else {
+                self.profileStore.profiles.append(meta)
+            }
+            self.profileStore.active_id = targetId
             Self.saveStore(self.profileStore)
         }
 
         try await applyConfigYaml(fetched.yaml, preservePrefs: true)
-        pushLog(level: "info", message: "Subscription '\(finalName)' imported (\(meta.node_count) nodes)")
+        pushLog(
+            level: "info",
+            message: existingId != nil
+                ? "Subscription '\(finalName)' updated (\(meta.node_count) nodes)"
+                : "Subscription '\(finalName)' imported (\(meta.node_count) nodes)"
+        )
         return meta
     }
 
@@ -771,6 +808,24 @@ final class MihomoCore: @unchecked Sendable {
         }
 
         let fetched = try await fetchSubscription(url)
+
+        // Validate BEFORE overwriting existing working profile on disk
+        let prefs = SystemTools.loadPrefs()
+        let effectivePort = prefs.mixed_port.flatMap { (1...65535).contains($0) ? $0 : nil }
+            ?? Self.extractYamlPort(from: fetched.yaml)
+            ?? lock.withLock { activePort }
+        let effectiveLan = prefs.allow_lan ?? lock.withLock { allowLan }
+        let effectiveMode = Self.extractYamlMode(from: fetched.yaml) ?? lock.withLock { mode }
+        let effectiveTun = lock.withLock { tunEnabled }
+        let previewRuntime = Self.buildRuntimeYaml(
+            from: fetched.yaml,
+            mixedPort: effectivePort,
+            allowLan: effectiveLan,
+            mode: effectiveMode,
+            tunEnabled: effectiveTun
+        )
+        try validateYamlWithMihomo(previewRuntime)
+
         try Self.saveProfileYaml(id: id, yaml: fetched.yaml)
 
         let (updated, isActive): (ProfileMeta, Bool) = try lock.withLock {
@@ -793,6 +848,38 @@ final class MihomoCore: @unchecked Sendable {
         }
         pushLog(level: "info", message: "Subscription '\(updated.name)' updated")
         return updated
+    }
+
+    func updateAllProfiles() async throws {
+        let remoteIds = lock.withLock {
+            self.profileStore.profiles.filter { $0.url?.isEmpty == false }.map(\.id)
+        }
+        var firstError: Error? = nil
+        for id in remoteIds {
+            do {
+                _ = try await updateProfile(id: id)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+    }
+
+    func renameProfile(id: String, newName: String) throws {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw CoreError("Profile name cannot be empty")
+        }
+        try lock.withLock {
+            guard let idx = self.profileStore.profiles.firstIndex(where: { $0.id == id }) else {
+                throw CoreError("Profile '\(id)' not found")
+            }
+            self.profileStore.profiles[idx].name = trimmed
+            Self.saveStore(self.profileStore)
+        }
+        pushLog(level: "info", message: "Renamed profile '\(id)' -> '\(trimmed)'")
     }
 
     func selectProfile(id: String) async throws {
@@ -1256,21 +1343,45 @@ final class MihomoCore: @unchecked Sendable {
         return names
     }
 
+    /// Supports plain `http(s)://...` URLs as well as `clash://install-config?url=...&name=...` deep links.
+    static func parseSubscriptionInput(rawUrl: String, rawName: String) -> (url: String, name: String) {
+        let trimmedUrl = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedName = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = trimmedUrl.lowercased()
+        if (lower.hasPrefix("clash://") || lower.hasPrefix("clashmeta://")),
+           let comps = URLComponents(string: trimmedUrl),
+           let items = comps.queryItems,
+           let extractedUrl = items.first(where: { $0.name.lowercased() == "url" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !extractedUrl.isEmpty {
+            let extractedName = items.first(where: { $0.name.lowercased() == "name" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return (extractedUrl, trimmedName.isEmpty ? extractedName : trimmedName)
+        }
+        return (trimmedUrl, trimmedName)
+    }
+
     private static func countNodesAndRules(_ yaml: String) -> (Int, Int) {
         var section = ""
+        var proxyBaseIndent: Int? = nil
+        var ruleBaseIndent: Int? = nil
         var nodes = 0
         var rules = 0
         for line in yaml.components(separatedBy: .newlines) {
-            if line.hasPrefix("proxies:") { section = "proxies"; continue }
-            if line.hasPrefix("rules:") { section = "rules"; continue }
+            if line.hasPrefix("proxies:") { section = "proxies"; proxyBaseIndent = nil; continue }
+            if line.hasPrefix("rules:") { section = "rules"; ruleBaseIndent = nil; continue }
             if !line.isEmpty && !line.hasPrefix(" ") && !line.hasPrefix("\t") && !line.hasPrefix("#") && !line.hasPrefix("-") {
                 section = ""
                 continue
             }
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let indent = line.prefix(while: { $0 == " " || $0 == "\t" }).count
+            let trimmed = line.dropFirst(indent)
             if trimmed.hasPrefix("- ") {
-                if section == "proxies" { nodes += 1 }
-                else if section == "rules" { rules += 1 }
+                if section == "proxies" {
+                    if proxyBaseIndent == nil { proxyBaseIndent = indent }
+                    if indent == proxyBaseIndent { nodes += 1 }
+                } else if section == "rules" {
+                    if ruleBaseIndent == nil { ruleBaseIndent = indent }
+                    if indent == ruleBaseIndent { rules += 1 }
+                }
             }
         }
         return (nodes, rules)

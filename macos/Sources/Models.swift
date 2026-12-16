@@ -182,3 +182,10 @@ func nowHMS() -> String {
     fmt.dateFormat = "HH:mm:ss"
     return fmt.string(from: Date())
 }
+
+func formatExpireDate(_ timestamp: UInt64) -> String {
+    let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
+    let fmt = DateFormatter()
+    fmt.dateFormat = "yyyy-MM-dd"
+    return fmt.string(from: date)
+}

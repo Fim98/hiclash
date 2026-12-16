@@ -39,6 +39,8 @@ final class AppStore: ObservableObject {
     @Published var subNameInput: String = ""
     @Published var importingSub: Bool = false
     @Published var updatingProfileId: String? = nil
+    @Published var updatingAllProfiles: Bool = false
+    @Published var copiedProfileId: String? = nil
     @Published var testingTarget: String? = nil
     @Published var copied: Bool = false
     @Published var reloadedOk: Bool = false
@@ -60,6 +62,7 @@ final class AppStore: ObservableObject {
     private var downloadTask: Task<Void, Never>?
     private var errorTask: Task<Void, Never>?
     private var copyTask: Task<Void, Never>?
+    private var copyProfileTask: Task<Void, Never>?
     private var reloadTask: Task<Void, Never>?
     private var portOkTask: Task<Void, Never>?
     private var refreshing = false
@@ -401,7 +404,11 @@ final class AppStore: ObservableObject {
     func pasteSubUrl() {
         if let str = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !str.isEmpty {
-            subUrlInput = str
+            let parsed = MihomoCore.parseSubscriptionInput(rawUrl: str, rawName: subNameInput)
+            subUrlInput = parsed.url
+            if subNameInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !parsed.name.isEmpty {
+                subNameInput = parsed.name
+            }
         }
     }
 
@@ -430,7 +437,7 @@ final class AppStore: ObservableObject {
     }
 
     func updateProfile(id: String) {
-        guard updatingProfileId == nil else { return }
+        guard updatingProfileId == nil && !updatingAllProfiles else { return }
         updatingProfileId = id
         Task { [weak self] in
             guard let self else { return }
@@ -442,6 +449,44 @@ final class AppStore: ObservableObject {
                 self.showError(error.localizedDescription)
             }
             await self.refreshAsync()
+        }
+    }
+
+    func updateAllProfiles() {
+        guard !updatingAllProfiles && updatingProfileId == nil else { return }
+        updatingAllProfiles = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.updatingAllProfiles = false }
+            do {
+                try await self.core.updateAllProfiles()
+                self.yamlDraft = self.core.getConfigYaml()
+            } catch {
+                self.showError(error.localizedDescription)
+            }
+            await self.refreshAsync()
+        }
+    }
+
+    func renameProfile(id: String, name: String) {
+        do {
+            try core.renameProfile(id: id, newName: name)
+            refresh()
+        } catch {
+            showError(error.localizedDescription)
+        }
+    }
+
+    func copyProfileUrl(id: String, url: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url, forType: .string)
+        copiedProfileId = id
+        copyProfileTask?.cancel()
+        copyProfileTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled && self.copiedProfileId == id {
+                self.copiedProfileId = nil
+            }
         }
     }
 

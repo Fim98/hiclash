@@ -669,10 +669,23 @@ private struct CoreDetailView: View {
 private struct ProfilesView: View {
     @ObservedObject var store: AppStore
 
+    private var hasRemoteProfiles: Bool {
+        store.snapshot.profiles.contains { $0.url?.isEmpty == false }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             SubHeader(title: store.t.subscriptionsTitle, backLabel: store.t.back) {
                 store.route = .home
+            } trailing: {
+                if hasRemoteProfiles {
+                    HeaderActionButton(
+                        label: store.updatingAllProfiles ? store.t.updatingAll : store.t.updateAll,
+                        disabled: store.updatingAllProfiles || store.updatingProfileId != nil
+                    ) {
+                        store.updateAllProfiles()
+                    }
+                }
             }
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 10) {
@@ -729,80 +742,176 @@ private struct ProfilePillRow: View {
     @ObservedObject var store: AppStore
     let prof: ProfileMeta
     @State private var hovered = false
+    @State private var isRenaming = false
+    @State private var renameDraft = ""
 
     var body: some View {
         let isActive = prof.id == store.snapshot.active_profile_id
-        let isUpdating = store.updatingProfileId == prof.id
+        let isUpdating = store.updatingProfileId == prof.id || (store.updatingAllProfiles && prof.url != nil)
+        let isCopied = store.copiedProfileId == prof.id
         let used = (prof.upload_used ?? 0) + (prof.download_used ?? 0)
         let total = prof.total_quota ?? 0
+        let expireStr: String? = {
+            if let ts = prof.expire_ts, ts > 0 {
+                return store.t.expiresAt(formatExpireDate(ts))
+            }
+            return nil
+        }()
 
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Button {
-                    store.selectProfile(id: prof.id)
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 10.5, weight: .bold))
-                            .foregroundColor(.accentColor)
-                            .opacity(isActive ? 1 : 0)
-                            .frame(width: 12)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 5) {
-                                Text(store.displayProfileName(prof))
-                                    .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
-                                    .foregroundColor(.primary)
-                                    .lineLimit(1)
-                                Text(prof.url != nil ? store.t.remoteProfileBadge : store.t.localProfileBadge)
-                                    .font(.system(size: 9.5, weight: .medium))
-                                    .foregroundColor(.secondary)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background(Capsule().fill(Color.primary.opacity(0.07)))
-                            }
-                            Text("\(store.t.loadedSummary(prof.node_count, prof.rule_count)) · \(store.t.updatedAt(prof.updated_at))")
-                                .font(.system(size: 10.5))
-                                .foregroundColor(.secondary)
+            if isRenaming {
+                HStack(spacing: 6) {
+                    TextField(store.t.renameProfile, text: $renameDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                        .onSubmit {
+                            store.renameProfile(id: prof.id, name: renameDraft)
+                            isRenaming = false
                         }
-                        Spacer(minLength: 2)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if prof.url != nil {
                     Button {
-                        store.updateProfile(id: prof.id)
+                        store.renameProfile(id: prof.id, name: renameDraft)
+                        isRenaming = false
                     } label: {
-                        Text(isUpdating ? store.t.updatingProfile : store.t.updateProfile)
-                            .font(.system(size: 11, weight: .medium))
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(.accentColor)
+                            .frame(width: 22, height: 22)
                     }
                     .buttonStyle(.plain)
-                    .disabled(isUpdating)
-                }
-
-                if prof.id != "default" {
                     Button {
-                        store.deleteProfile(id: prof.id)
+                        isRenaming = false
                     } label: {
-                        Text(store.t.deleteProfile)
-                            .font(.system(size: 11))
-                            .foregroundColor(.red.opacity(0.85))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.secondary)
+                            .frame(width: 20, height: 22)
                     }
                     .buttonStyle(.plain)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Button {
+                        store.selectProfile(id: prof.id)
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundColor(.accentColor)
+                                .opacity(isActive ? 1 : 0)
+                                .frame(width: 12)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 5) {
+                                    Text(store.displayProfileName(prof))
+                                        .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
+                                        .foregroundColor(.primary)
+                                        .lineLimit(1)
+                                    Text(prof.url != nil ? store.t.remoteProfileBadge : store.t.localProfileBadge)
+                                        .font(.system(size: 9, weight: .medium))
+                                        .foregroundColor(.secondary)
+                                        .padding(.horizontal, 4.5)
+                                        .padding(.vertical, 1)
+                                        .background(Capsule().fill(Color.primary.opacity(0.065)))
+                                }
+                                Text("\(store.t.loadedSummary(prof.node_count, prof.rule_count)) · \(store.t.updatedAt(prof.updated_at))")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 2)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    // Compact native icon action cluster
+                    HStack(spacing: 2) {
+                        if let url = prof.url, !url.isEmpty {
+                            Button {
+                                store.updateProfile(id: prof.id)
+                            } label: {
+                                Group {
+                                    if isUpdating {
+                                        ProgressView()
+                                            .controlSize(.mini)
+                                            .scaleEffect(0.75)
+                                    } else {
+                                        Image(systemName: "arrow.clockwise")
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundColor(.accentColor)
+                                    }
+                                }
+                                .frame(width: 22, height: 22)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.t.updateProfile)
+                            .disabled(isUpdating)
+
+                            Button {
+                                store.copyProfileUrl(id: prof.id, url: url)
+                            } label: {
+                                Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                                    .font(.system(size: 10.5, weight: isCopied ? .semibold : .regular))
+                                    .foregroundColor(isCopied ? .green : .secondary)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.t.copySubUrl)
+                        }
+
+                        if prof.id != "default" {
+                            Button {
+                                renameDraft = prof.name
+                                isRenaming = true
+                            } label: {
+                                Image(systemName: "pencil")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.secondary)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.t.renameProfile)
+
+                            Button {
+                                store.deleteProfile(id: prof.id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 10.5))
+                                    .foregroundColor(.red.opacity(0.8))
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.t.deleteProfile)
+                        }
+                    }
+                    .opacity(hovered || isUpdating || isCopied ? 1.0 : 0.72)
                 }
             }
 
-            if total > 0 {
-                let ratio = min(1.0, Double(used) / Double(total))
+            if total > 0 || expireStr != nil {
                 VStack(alignment: .leading, spacing: 3) {
-                    ProgressView(value: ratio)
-                        .progressViewStyle(.linear)
-                        .tint(ratio > 0.9 ? .red : .accentColor)
-                    Text(store.t.quotaUsed(formatBytes(used), formatBytes(total)))
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                    if total > 0 {
+                        let ratio = min(1.0, Double(used) / Double(total))
+                        ProgressView(value: ratio)
+                            .progressViewStyle(.linear)
+                            .tint(ratio > 0.9 ? .red : .accentColor)
+                    }
+                    HStack(spacing: 6) {
+                        if total > 0 {
+                            Text(store.t.quotaUsed(formatBytes(used), formatBytes(total)))
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer(minLength: 4)
+                        if let expireStr {
+                            Text(expireStr)
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary.opacity(0.85))
+                        }
+                    }
                 }
                 .padding(.leading, 19)
             }
