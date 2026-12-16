@@ -498,10 +498,6 @@ private struct HomeView: View {
                             .foregroundColor(store.reloadedOk ? .green : .secondary)
                     }
 
-                    HoverMenuRow(title: store.t.openConfigFolder) {
-                        store.openConfigDir()
-                    }
-
                     HoverMenuRow(title: store.t.checkForUpdates) {
                         store.handleCheckUpdatesRowPress()
                     } trailing: {
