@@ -144,13 +144,39 @@ private struct GroupedCard<Content: View>: View {
     var body: some View {
         content()
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(scheme == .dark ? Color.white.opacity(0.065) : Color.white.opacity(0.78))
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(scheme == .dark ? Color.white.opacity(0.055) : Color.primary.opacity(0.045))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.10 : 0.07), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(scheme == .dark ? 0.09 : 0.06), lineWidth: 0.5)
             )
+    }
+}
+
+private struct HeaderActionButton: View {
+    let label: String
+    var color: Color = .accentColor
+    var disabled: Bool = false
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(disabled ? .secondary.opacity(0.6) : color)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(hovered && !disabled ? Color.primary.opacity(0.07) : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .onHover { hovered = $0 }
     }
 }
 
@@ -159,6 +185,7 @@ private struct SubHeader<Trailing: View>: View {
     let backLabel: String
     let onBack: () -> Void
     @ViewBuilder let trailing: () -> Trailing
+    @State private var backHovered = false
 
     init(
         title: String,
@@ -173,40 +200,45 @@ private struct SubHeader<Trailing: View>: View {
     }
 
     var body: some View {
-        HStack {
+        HStack(spacing: 4) {
             Button(action: onBack) {
-                HStack(spacing: 3) {
+                HStack(spacing: 2.5) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                     Text(backLabel)
                         .font(.system(size: 12.5, weight: .medium))
                 }
                 .foregroundColor(.accentColor)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(backHovered ? Color.primary.opacity(0.07) : Color.clear)
+                )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(minWidth: 58, alignment: .leading)
+            .onHover { backHovered = $0 }
+            .frame(minWidth: 60, alignment: .leading)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Text(title)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(.primary)
                 .lineLimit(1)
 
-            Spacer()
+            Spacer(minLength: 4)
 
             HStack {
                 trailing()
             }
-            .frame(minWidth: 58, alignment: .trailing)
+            .frame(minWidth: 60, alignment: .trailing)
         }
         .padding(.horizontal, 8)
-        .frame(height: 40)
+        .frame(height: 38)
         .overlay(alignment: .bottom) {
-            Divider().opacity(0.6)
+            Divider().opacity(0.55)
         }
     }
 }
@@ -557,14 +589,11 @@ private struct CoreDetailView: View {
             SubHeader(title: store.t.coreTitle, backLabel: store.t.back) {
                 store.route = .home
             } trailing: {
-                Button(store.t.resetTrafficStats) {
+                HeaderActionButton(label: store.t.resetTrafficStats, color: .secondary) {
                     store.resetTrafficStats()
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 11.5))
-                .foregroundColor(.secondary)
             }
-            ScrollView {
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
                     GroupedCard {
                         HStack(spacing: 12) {
@@ -657,8 +686,8 @@ private struct ProfilesView: View {
             SubHeader(title: store.t.subscriptionsTitle, backLabel: store.t.back) {
                 store.route = .home
             }
-            ScrollView {
-                VStack(spacing: 12) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 10) {
                     GroupedCard {
                         VStack(spacing: 8) {
                             HStack(spacing: 6) {
@@ -690,55 +719,61 @@ private struct ProfilesView: View {
                         }
                         .padding(10)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 10)
 
-                    GroupedCard {
-                        VStack(spacing: 0) {
-                            ForEach(Array(store.snapshot.profiles.enumerated()), id: \.element.id) { idx, prof in
-                                if idx > 0 {
-                                    PopoverDivider(inset: 12)
-                                }
-                                profileRow(prof)
-                            }
+                    PopoverDivider()
+
+                    VStack(spacing: 2) {
+                        ForEach(store.snapshot.profiles) { prof in
+                            ProfilePillRow(store: store, prof: prof)
                         }
                     }
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 10)
                 }
-                .padding(14)
             }
         }
     }
+}
 
-    private func profileRow(_ prof: ProfileMeta) -> some View {
+private struct ProfilePillRow: View {
+    @ObservedObject var store: AppStore
+    let prof: ProfileMeta
+    @State private var hovered = false
+
+    var body: some View {
         let isActive = prof.id == store.snapshot.active_profile_id
         let isUpdating = store.updatingProfileId == prof.id
         let used = (prof.upload_used ?? 0) + (prof.download_used ?? 0)
         let total = prof.total_quota ?? 0
 
-        return VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Button {
                     store.selectProfile(id: prof.id)
                 } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 10.5, weight: .bold))
                             .foregroundColor(.accentColor)
                             .opacity(isActive ? 1 : 0)
-                            .frame(width: 13)
+                            .frame(width: 12)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 5) {
                                 Text(store.displayProfileName(prof))
-                                    .font(.system(size: 13, weight: isActive ? .semibold : .regular))
+                                    .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
                                     .foregroundColor(.primary)
                                     .lineLimit(1)
                                 Text(prof.url != nil ? store.t.remoteProfileBadge : store.t.localProfileBadge)
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(.system(size: 9.5, weight: .medium))
                                     .foregroundColor(.secondary)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
                                     .background(Capsule().fill(Color.primary.opacity(0.07)))
                             }
                             Text("\(store.t.loadedSummary(prof.node_count, prof.rule_count)) · \(store.t.updatedAt(prof.updated_at))")
-                                .font(.system(size: 11))
+                                .font(.system(size: 10.5))
                                 .foregroundColor(.secondary)
                         }
                         Spacer(minLength: 2)
@@ -752,7 +787,7 @@ private struct ProfilesView: View {
                         store.updateProfile(id: prof.id)
                     } label: {
                         Text(isUpdating ? store.t.updatingProfile : store.t.updateProfile)
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundColor(.accentColor)
                     }
                     .buttonStyle(.plain)
@@ -764,7 +799,7 @@ private struct ProfilesView: View {
                         store.deleteProfile(id: prof.id)
                     } label: {
                         Text(store.t.deleteProfile)
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 11))
                             .foregroundColor(.red.opacity(0.85))
                     }
                     .buttonStyle(.plain)
@@ -778,14 +813,23 @@ private struct ProfilesView: View {
                         .progressViewStyle(.linear)
                         .tint(ratio > 0.9 ? .red : .accentColor)
                     Text(store.t.quotaUsed(formatBytes(used), formatBytes(total)))
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 10))
                         .foregroundColor(.secondary)
                 }
-                .padding(.leading, 20)
+                .padding(.leading, 19)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(
+                    isActive
+                        ? Color.accentColor.opacity(0.11)
+                        : (hovered ? Color.primary.opacity(0.065) : Color.clear)
+                )
+        )
+        .onHover { hovered = $0 }
     }
 }
 
@@ -805,100 +849,58 @@ private struct GroupDetailView: View {
                 store.route = .home
             } trailing: {
                 if let group {
-                    Button {
+                    HeaderActionButton(
+                        label: store.testingTarget == group.name ? store.t.testing : store.t.testAll,
+                        disabled: store.testingTarget != nil
+                    ) {
                         store.testGroup(group.name)
-                    } label: {
-                        Text(store.testingTarget == group.name ? store.t.testing : store.t.testAll)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.accentColor)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(store.testingTarget != nil)
                 }
             }
 
             if let group {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(store.t.groupHeader(group.group_type, group.now))
-                            .font(.system(size: 11.5))
-                            .foregroundColor(.secondary)
-                            .padding(.horizontal, 4)
+                // Compact translucent status bar directly under header
+                HStack(spacing: 6) {
+                    Text(group.group_type.uppercased())
+                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(Color.primary.opacity(0.065))
+                        )
+                    Text(group.now)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(group.all.count)")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary.opacity(0.75))
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .overlay(alignment: .bottom) {
+                    Divider().opacity(0.45)
+                }
 
-                        GroupedCard {
-                            VStack(spacing: 0) {
-                                ForEach(Array(group.all.enumerated()), id: \.element) { idx, member in
-                                    if idx > 0 {
-                                        PopoverDivider(inset: 12)
-                                    }
-                                    let isSelected = group.now == member
-                                    let leaf = map[member]
-                                    let nested = groupMap[member]
-                                    let subtitle: String = {
-                                        if let nested {
-                                            return store.t.groupMemberPrefix(nested.now)
-                                        }
-                                        if let leaf {
-                                            return "\(leaf.kind) · \(leaf.endpoint)"
-                                        }
-                                        return store.t.nodeFallback
-                                    }()
-                                    let delay = store.delayText(for: leaf)
-
-                                    HStack(spacing: 8) {
-                                        Button {
-                                            store.selectProxy(group: group.name, proxy: member)
-                                        } label: {
-                                            HStack(spacing: 7) {
-                                                Image(systemName: "checkmark")
-                                                    .font(.system(size: 11, weight: .bold))
-                                                    .foregroundColor(.accentColor)
-                                                    .opacity(isSelected ? 1 : 0)
-                                                    .frame(width: 13)
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(member)
-                                                        .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                                                        .foregroundColor(.primary)
-                                                        .lineLimit(1)
-                                                    Text(subtitle)
-                                                        .font(.system(size: 11))
-                                                        .foregroundColor(.secondary)
-                                                        .lineLimit(1)
-                                                        .truncationMode(.middle)
-                                                }
-                                                Spacer(minLength: 4)
-                                            }
-                                            .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.plain)
-
-                                        if nested == nil {
-                                            Button {
-                                                store.testNode(member)
-                                            } label: {
-                                                let label: String = {
-                                                    if store.testingTarget == member { return "..." }
-                                                    if !delay.isEmpty { return delay }
-                                                    return store.t.ping
-                                                }()
-                                                Text(label)
-                                                    .font(.system(size: 11.5, weight: .medium))
-                                                    .foregroundColor(
-                                                        !delay.isEmpty ? store.delayColor(for: leaf) : .secondary
-                                                    )
-                                                    .monospacedDigit()
-                                            }
-                                            .buttonStyle(.plain)
-                                            .disabled(store.testingTarget != nil || (leaf != nil && !leaf!.supported))
-                                        }
-                                    }
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                }
-                            }
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 2) {
+                        ForEach(group.all, id: \.self) { member in
+                            ProxyNodeRow(
+                                store: store,
+                                groupName: group.name,
+                                member: member,
+                                isSelected: group.now == member,
+                                leaf: map[member],
+                                nested: groupMap[member]
+                            )
                         }
                     }
-                    .padding(14)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 6)
                 }
             } else {
                 Spacer()
@@ -908,6 +910,105 @@ private struct GroupDetailView: View {
                 Spacer()
             }
         }
+    }
+}
+
+private struct ProxyNodeRow: View {
+    @ObservedObject var store: AppStore
+    let groupName: String
+    let member: String
+    let isSelected: Bool
+    let leaf: ProxyNodeView?
+    let nested: ProxyGroupView?
+    @State private var hovered = false
+
+    private static func shortProto(_ kind: String) -> String {
+        switch kind.uppercased() {
+        case "HYSTERIA2": return "HY2"
+        case "SHADOWSOCKS": return "SS"
+        case "DIRECT", "REJECT": return ""
+        default: return kind.uppercased()
+        }
+    }
+
+    var body: some View {
+        let delay = store.delayText(for: leaf)
+        let protoTag = leaf.map { Self.shortProto($0.kind) } ?? ""
+
+        HStack(spacing: 6) {
+            Button {
+                store.selectProxy(group: groupName, proxy: member)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundColor(.accentColor)
+                        .opacity(isSelected ? 1 : 0)
+                        .frame(width: 12)
+
+                    Text(member)
+                        .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    Spacer(minLength: 4)
+
+                    if let nested {
+                        Text(nested.now)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    } else if !protoTag.isEmpty {
+                        Text(protoTag)
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .foregroundColor(.secondary.opacity(0.85))
+                            .padding(.horizontal, 4.5)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color.primary.opacity(0.055))
+                            )
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if nested == nil {
+                Button {
+                    store.testNode(member)
+                } label: {
+                    let label: String = {
+                        if store.testingTarget == member { return "..." }
+                        if !delay.isEmpty { return delay }
+                        return hovered ? store.t.ping : "—"
+                    }()
+                    Text(label)
+                        .font(.system(size: 11, weight: !delay.isEmpty ? .medium : .regular))
+                        .foregroundColor(
+                            !delay.isEmpty
+                                ? store.delayColor(for: leaf)
+                                : .secondary.opacity(hovered ? 0.9 : 0.45)
+                        )
+                        .monospacedDigit()
+                        .frame(minWidth: 46, alignment: .trailing)
+                }
+                .buttonStyle(.plain)
+                .disabled(store.testingTarget != nil || (leaf != nil && !leaf!.supported))
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6.5)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(
+                    isSelected
+                        ? Color.accentColor.opacity(0.12)
+                        : (hovered ? Color.primary.opacity(0.07) : Color.clear)
+                )
+        )
+        .onHover { hovered = $0 }
     }
 }
 
@@ -922,15 +1023,13 @@ private struct ActivityView: View {
                 store.route = .home
             } trailing: {
                 if store.activityTab == .connections {
-                    Button(store.t.closeAll) { store.closeAllConnections() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.red)
+                    HeaderActionButton(label: store.t.closeAll, color: .red) {
+                        store.closeAllConnections()
+                    }
                 } else {
-                    Button(store.t.clear) { store.clearLogs() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.secondary)
+                    HeaderActionButton(label: store.t.clear, color: .secondary) {
+                        store.clearLogs()
+                    }
                 }
             }
 
@@ -940,50 +1039,56 @@ private struct ActivityView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 12)
+            .padding(.top, 9)
+            .padding(.bottom, 7)
 
-            ScrollView {
-                VStack(spacing: 10) {
+            PopoverDivider()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 2) {
                     if store.activityTab == .connections {
                         if store.snapshot.connections.isEmpty {
                             Text(store.t.noConnections)
                                 .font(.system(size: 12.5))
                                 .foregroundColor(.secondary)
-                                .padding(.top, 42)
+                                .padding(.top, 48)
                         } else {
-                            GroupedCard {
-                                VStack(spacing: 0) {
-                                    let items = Array(store.snapshot.connections.prefix(40))
-                                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, conn in
-                                        if idx > 0 { PopoverDivider(inset: 12) }
-                                        VStack(alignment: .leading, spacing: 2.5) {
-                                            HStack(spacing: 6) {
-                                                Circle()
-                                                    .fill(conn.active ? Color.green : Color.secondary.opacity(0.4))
-                                                    .frame(width: 6, height: 6)
-                                                Text(conn.target)
-                                                    .font(.system(size: 12, weight: .medium))
-                                                    .lineLimit(1)
-                                                Spacer()
-                                                Text(conn.inbound)
-                                                    .font(.system(size: 10.5))
-                                                    .foregroundColor(.secondary)
-                                            }
-                                            Text("\(conn.rule) → \(conn.chain.joined(separator: " › "))")
-                                                .font(.system(size: 11))
-                                                .foregroundColor(.secondary)
-                                                .padding(.leading, 12)
-                                            Text("↑ \(formatBytes(conn.upload)) · ↓ \(formatBytes(conn.download))")
-                                                .font(.system(size: 10.5))
-                                                .foregroundColor(.secondary.opacity(0.8))
-                                                .padding(.leading, 12)
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
+                            let items = Array(store.snapshot.connections.prefix(40))
+                            ForEach(items) { conn in
+                                VStack(alignment: .leading, spacing: 2.5) {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(conn.active ? Color.green : Color.secondary.opacity(0.4))
+                                            .frame(width: 6, height: 6)
+                                        Text(conn.target)
+                                            .font(.system(size: 12, weight: .medium))
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        Spacer()
+                                        Text(conn.inbound)
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.secondary)
                                     }
+                                    HStack {
+                                        Text("\(conn.rule) → \(conn.chain.joined(separator: " › "))")
+                                            .font(.system(size: 10.5))
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Text("↑\(formatBytes(conn.upload)) ↓\(formatBytes(conn.download))")
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.secondary.opacity(0.8))
+                                            .monospacedDigit()
+                                    }
+                                    .padding(.leading, 12)
                                 }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(Color.primary.opacity(0.035))
+                                )
                             }
                         }
                     } else {
@@ -991,41 +1096,40 @@ private struct ActivityView: View {
                             Text(store.t.noLogs)
                                 .font(.system(size: 12.5))
                                 .foregroundColor(.secondary)
-                                .padding(.top, 42)
+                                .padding(.top, 48)
                         } else {
-                            GroupedCard {
-                                VStack(spacing: 0) {
-                                    let items = Array(store.snapshot.logs.prefix(60))
-                                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, entry in
-                                        if idx > 0 { PopoverDivider(inset: 12) }
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            HStack(spacing: 6) {
-                                                Text(entry.time)
-                                                    .font(.system(size: 10.5, design: .monospaced))
-                                                    .foregroundColor(.secondary)
-                                                Text(entry.level.uppercased())
-                                                    .font(.system(size: 10, weight: .semibold))
-                                                    .foregroundColor(
-                                                        entry.level == "error"
-                                                            ? .red
-                                                            : (entry.level == "warn" ? .orange : .accentColor)
-                                                    )
-                                            }
-                                            Text(entry.message)
-                                                .font(.system(size: 11.5))
-                                                .foregroundColor(.primary)
-                                        }
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
+                            let items = Array(store.snapshot.logs.prefix(60))
+                            ForEach(items) { entry in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(entry.time)
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundColor(.secondary)
+                                        Text(entry.level.uppercased())
+                                            .font(.system(size: 9.5, weight: .semibold))
+                                            .foregroundColor(
+                                                entry.level == "error"
+                                                    ? .red
+                                                    : (entry.level == "warn" ? .orange : .accentColor)
+                                            )
                                     }
+                                    Text(entry.message)
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.primary)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(Color.primary.opacity(0.03))
+                                )
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
             }
         }
     }
@@ -1041,15 +1145,12 @@ private struct SettingsView: View {
             SubHeader(title: store.t.settingsTitle, backLabel: store.t.back) {
                 store.route = .home
             } trailing: {
-                Button(store.t.saveAndApply) {
+                HeaderActionButton(label: store.t.saveAndApply) {
                     store.applyConfigYaml()
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.accentColor)
             }
 
-            ScrollView {
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
                     GroupedCard {
                         VStack(spacing: 0) {
@@ -1215,16 +1316,13 @@ private struct UpdateView: View {
                 store.route = .home
             } trailing: {
                 if let info = activeInfo {
-                    Button(store.t.viewOnGitHub) {
+                    HeaderActionButton(label: store.t.viewOnGitHub) {
                         store.openURL(info.htmlURL)
                     }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundColor(.accentColor)
                 }
             }
 
-            ScrollView {
+            ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 12) {
                     if let info = activeInfo {
                         GroupedCard {
