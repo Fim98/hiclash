@@ -65,6 +65,26 @@ if [[ ! -x "$MIHOMO_BIN" ]]; then
   chmod 755 "$MIHOMO_BIN"
 fi
 
+GEODATA_DIR="$ROOT_DIR/macos/bin/geodata"
+mkdir -p "$GEODATA_DIR"
+ensure_geodata() {
+  local local_name="$1"
+  local remote_name="$2"
+  local dst="$GEODATA_DIR/$local_name"
+  local sz=0
+  if [[ -f "$dst" ]]; then
+    sz=$(stat -f%z "$dst" 2>/dev/null || echo 0)
+  fi
+  if (( sz < 1000000 )); then
+    echo "==> Downloading MetaCubeX ${remote_name}..."
+    local url="https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/${remote_name}"
+    curl -fSL --retry 3 --max-time 120 "$url" -o "${dst}.tmp"
+    mv -f "${dst}.tmp" "$dst"
+  fi
+}
+ensure_geodata "geoip.metadb" "geoip.metadb"
+ensure_geodata "GeoSite.dat" "geosite.dat"
+
 echo "==> [1/4] Preparing hiclash.app bundle structure (${SWIFT_ARCH}, v${VERSION})..."
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RES_DIR"
@@ -84,9 +104,11 @@ swiftc \
 
 strip "$MACOS_DIR/hiclash"
 
-echo "==> [3/4] Embedding Mihomo core, TUN helper, macOS AppIcon.icns & menu bar icons..."
+echo "==> [3/4] Embedding Mihomo core, geodata, TUN helper, macOS AppIcon.icns & menu bar icons..."
 cp "$MIHOMO_BIN" "$RES_DIR/mihomo"
 chmod 755 "$RES_DIR/mihomo"
+cp "$GEODATA_DIR/geoip.metadb" "$RES_DIR/geoip.metadb"
+cp "$GEODATA_DIR/GeoSite.dat" "$RES_DIR/GeoSite.dat"
 
 clang \
   -O2 \

@@ -54,6 +54,38 @@ enum SystemTools {
         try? FileManager.default.createDirectory(at: profilesDir, withIntermediateDirectories: true)
     }
 
+    /// Copies bundled `geoip.metadb` and `GeoSite.dat` into `~/.config/hiclash` if missing or truncated (< 1 MB),
+    /// so Mihomo never stalls or times out downloading geodata from GitHub on first subscription import.
+    static func ensureBundledGeodata() {
+        ensureConfigDirs()
+        let fm = FileManager.default
+        let items: [(resource: String, ext: String, destName: String)] = [
+            ("geoip", "metadb", "geoip.metadb"),
+            ("GeoSite", "dat", "GeoSite.dat"),
+        ]
+        for item in items {
+            let srcURL: URL? = {
+                if let bundled = Bundle.main.url(forResource: item.resource, withExtension: item.ext) {
+                    return bundled
+                }
+                let dev = URL(fileURLWithPath: fm.currentDirectoryPath)
+                    .appendingPathComponent("macos/bin/geodata/\(item.destName)")
+                return fm.fileExists(atPath: dev.path) ? dev : nil
+            }()
+            guard let src = srcURL,
+                  let srcSize = (try? fm.attributesOfItem(atPath: src.path)[.size] as? NSNumber)?.int64Value,
+                  srcSize > 1_000_000 else {
+                continue
+            }
+            let dst = configDir.appendingPathComponent(item.destName)
+            let dstSize = (try? fm.attributesOfItem(atPath: dst.path)[.size] as? NSNumber)?.int64Value ?? 0
+            if dstSize < 1_000_000 {
+                try? fm.removeItem(at: dst)
+                try? fm.copyItem(at: src, to: dst)
+            }
+        }
+    }
+
     static func loadPrefs() -> UserPrefs {
         guard let data = try? Data(contentsOf: prefsURL),
               let prefs = try? JSONDecoder().decode(UserPrefs.self, from: data) else {
@@ -225,10 +257,15 @@ enum SystemTools {
     }
 
     @discardableResult
-    static func runCommand(_ path: String, _ args: [String]) throws -> String {
+    static func runCommand(_ path: String, _ args: [String], extraEnv: [String: String]? = nil) throws -> String {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: path)
         proc.arguments = args
+        if let extraEnv, !extraEnv.isEmpty {
+            var env = ProcessInfo.processInfo.environment
+            for (k, v) in extraEnv { env[k] = v }
+            proc.environment = env
+        }
         let outPipe = Pipe()
         let errPipe = Pipe()
         proc.standardOutput = outPipe

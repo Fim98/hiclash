@@ -65,6 +65,7 @@ final class MihomoCore: @unchecked Sendable {
 
     init() {
         SystemTools.ensureConfigDirs()
+        SystemTools.ensureBundledGeodata()
         let prefs = SystemTools.loadPrefs()
         self.allowLan = prefs.allow_lan ?? false
         let savedStats = SystemTools.loadTrafficStats()
@@ -832,7 +833,7 @@ final class MihomoCore: @unchecked Sendable {
         )
 
         // Validate YAML with `mihomo -t` before activating
-        try validateYamlWithMihomo(runtimeYaml)
+        try await validateYamlWithMihomoAsync(runtimeYaml)
 
         SystemTools.ensureConfigDirs()
         let savedYaml = preservePrefs ? Self.patchYamlMixedPort(yaml, port: effectivePort) : yaml
@@ -905,7 +906,7 @@ final class MihomoCore: @unchecked Sendable {
             mode: effectiveMode,
             tunEnabled: effectiveTun
         )
-        try validateYamlWithMihomo(previewRuntime)
+        try await validateYamlWithMihomoAsync(previewRuntime)
 
         // Deduplicate: if a profile with the exact same URL already exists, update it in place
         let existingId = lock.withLock {
@@ -975,7 +976,7 @@ final class MihomoCore: @unchecked Sendable {
             mode: effectiveMode,
             tunEnabled: effectiveTun
         )
-        try validateYamlWithMihomo(previewRuntime)
+        try await validateYamlWithMihomoAsync(previewRuntime)
 
         try Self.saveProfileYaml(id: id, yaml: fetched.yaml)
 
@@ -1144,12 +1145,59 @@ final class MihomoCore: @unchecked Sendable {
         )
     }
 
+    private func validateYamlWithMihomoAsync(_ yaml: String) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try self.validateYamlWithMihomo(yaml)
+        }.value
+    }
+
     private func validateYamlWithMihomo(_ yaml: String) throws {
+        SystemTools.ensureBundledGeodata()
         let bin = try findMihomoBinary()
         let tmp = SystemTools.configDir.appendingPathComponent(".validate-\(UUID().uuidString).yaml")
         try yaml.write(to: tmp, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: tmp) }
-        _ = try SystemTools.runCommand(bin.path, ["-t", "-d", SystemTools.configDir.path, "-f", tmp.path])
+
+        var extraEnv: [String: String] = [:]
+        if let port = currentProxyPort {
+            let proxyURL = "http://127.0.0.1:\(port)"
+            extraEnv["HTTP_PROXY"] = proxyURL
+            extraEnv["HTTPS_PROXY"] = proxyURL
+            extraEnv["ALL_PROXY"] = proxyURL
+            extraEnv["http_proxy"] = proxyURL
+            extraEnv["https_proxy"] = proxyURL
+            extraEnv["all_proxy"] = proxyURL
+        }
+
+        do {
+            _ = try SystemTools.runCommand(
+                bin.path,
+                ["-t", "-d", SystemTools.configDir.path, "-f", tmp.path],
+                extraEnv: extraEnv.isEmpty ? nil : extraEnv
+            )
+        } catch {
+            throw CoreError(Self.formatMihomoValidationError(error.localizedDescription))
+        }
+    }
+
+    /// Extracts the actual `ERRO[...]` reason from Mihomo's `-t` log output, stripping `INFO[...]` preamble & timestamps.
+    private static func formatMihomoValidationError(_ raw: String) -> String {
+        let lines = raw.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        if let erroLine = lines.first(where: { $0.hasPrefix("ERRO[") || $0.hasPrefix("FATA[") }) {
+            if let bracketEnd = erroLine.firstIndex(of: "]") {
+                let msg = erroLine[erroLine.index(after: bracketEnd)...].trimmingCharacters(in: .whitespaces)
+                if !msg.isEmpty { return msg }
+            }
+            return erroLine
+        }
+
+        let meaningful = lines.filter {
+            !$0.hasPrefix("INFO[") && !$0.hasPrefix("configuration file ")
+        }
+        return meaningful.last ?? raw
     }
 
     // MARK: - Mihomo Streaming & HTTP Helpers
