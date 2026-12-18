@@ -44,6 +44,18 @@ enum SystemTools {
         configDir.appendingPathComponent("profiles.json")
     }
 
+    static var customNodesURL: URL {
+        configDir.appendingPathComponent("custom_nodes.json")
+    }
+
+    static var preferredHostsURL: URL {
+        configDir.appendingPathComponent("preferred_hosts.json")
+    }
+
+    static func profileBackupURL(id: String) -> URL {
+        profilesDir.appendingPathComponent("\(id).orig.yaml")
+    }
+
     static var launchAgentPlistURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/LaunchAgents/\(launchAgentLabel).plist")
@@ -117,6 +129,64 @@ enum SystemTools {
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         if let data = try? enc.encode(stats) {
             try? data.write(to: statsURL, options: .atomic)
+        }
+    }
+
+    static func loadCustomNodes() -> [ParsedProxyNode] {
+        guard let data = try? Data(contentsOf: customNodesURL),
+              let nodes = try? JSONDecoder().decode([ParsedProxyNode].self, from: data) else {
+            return []
+        }
+        return nodes
+    }
+
+    static func saveCustomNodes(_ nodes: [ParsedProxyNode]) {
+        ensureConfigDirs()
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted]
+        if let data = try? enc.encode(nodes) {
+            try? data.write(to: customNodesURL, options: .atomic)
+        }
+    }
+
+    static func loadPreferredHosts() -> [PreferredHostEntry] {
+        var seen = Set<String>()
+        var result: [PreferredHostEntry] = []
+
+        if let data = try? Data(contentsOf: preferredHostsURL),
+           let list = try? JSONDecoder().decode([PreferredHostEntry].self, from: data) {
+            for item in list {
+                let normalized = CdnOptimizer.parseHostToken(item.host)
+                let cleanHost = normalized?.host ?? item.host
+                let port = item.port ?? normalized?.port ?? 443
+                if !cleanHost.isEmpty && !seen.contains(cleanHost) {
+                    seen.insert(cleanHost)
+                    result.append(PreferredHostEntry(
+                        host: cleanHost,
+                        port: port,
+                        latency_ms: item.latency_ms,
+                        failed: item.failed
+                    ))
+                }
+            }
+            return result
+        }
+
+        for raw in CdnOptimizer.defaultHosts {
+            if let parsed = CdnOptimizer.parseHostToken(raw), !seen.contains(parsed.host) {
+                seen.insert(parsed.host)
+                result.append(PreferredHostEntry(host: parsed.host, port: parsed.port, latency_ms: nil, failed: false))
+            }
+        }
+        return result
+    }
+
+    static func savePreferredHosts(_ hosts: [PreferredHostEntry]) {
+        ensureConfigDirs()
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted]
+        if let data = try? enc.encode(hosts) {
+            try? data.write(to: preferredHostsURL, options: .atomic)
         }
     }
 

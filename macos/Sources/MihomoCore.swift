@@ -886,6 +886,11 @@ final class MihomoCore: @unchecked Sendable {
     }
 
     func addSubscription(name: String, url rawUrl: String) async throws -> ProfileMeta {
+        // 1. Direct v2rayN share link(s) or raw Base64 node list -> append to Custom Nodes Pool
+        if ShareLinkParser.looksLikeShareLinks(rawUrl) {
+            return try await importDirectShareLinks(raw: rawUrl, customName: name)
+        }
+
         let parsedInput = Self.parseSubscriptionInput(rawUrl: rawUrl, rawName: name)
         let fetched = try await fetchSubscription(parsedInput.url)
         let trimmedName = parsedInput.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -979,6 +984,7 @@ final class MihomoCore: @unchecked Sendable {
         try await validateYamlWithMihomoAsync(previewRuntime)
 
         try Self.saveProfileYaml(id: id, yaml: fetched.yaml)
+        try? FileManager.default.removeItem(at: SystemTools.profileBackupURL(id: id))
 
         let (updated, isActive): (ProfileMeta, Bool) = try lock.withLock {
             guard let idx = self.profileStore.profiles.firstIndex(where: { $0.id == id }) else {
@@ -1061,10 +1067,227 @@ final class MihomoCore: @unchecked Sendable {
         }
         let file = SystemTools.profilesDir.appendingPathComponent("\(id).yaml")
         try? FileManager.default.removeItem(at: file)
+        try? FileManager.default.removeItem(at: SystemTools.profileBackupURL(id: id))
+        if id == "custom-nodes" {
+            SystemTools.saveCustomNodes([])
+        }
         if let nextId {
             try? await selectProfile(id: nextId)
         }
         pushLog(level: "info", message: "Deleted profile '\(id)'")
+    }
+
+    // MARK: - Direct Share Links (v2rayN Node Pool) & CDN Preferred Domain/IP Optimizer
+
+    static let customNodesProfileId = "custom-nodes"
+
+    func importDirectShareLinks(raw: String, customName: String = "") async throws -> ProfileMeta {
+        var parsed = ShareLinkParser.parseMany(raw)
+        guard !parsed.isEmpty else {
+            throw CoreError("Unsupported or invalid share link format")
+        }
+        let trimmedName = customName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedName.isEmpty && parsed.count == 1 {
+            parsed[0].name = trimmedName
+        }
+
+        var merged = SystemTools.loadCustomNodes()
+        merged.append(contentsOf: parsed)
+        merged = ShareLinkParser.deduplicateNames(merged)
+
+        let yaml = ShareLinkParser.synthesizeMihomoYaml(nodes: merged)
+        let prefs = SystemTools.loadPrefs()
+        let effectivePort = prefs.mixed_port.flatMap { (1...65535).contains($0) ? $0 : nil }
+            ?? lock.withLock { activePort }
+        let effectiveLan = prefs.allow_lan ?? lock.withLock { allowLan }
+        let effectiveMode = lock.withLock { mode }
+        let effectiveTun = lock.withLock { tunEnabled }
+        let previewRuntime = Self.buildRuntimeYaml(
+            from: yaml,
+            mixedPort: effectivePort,
+            allowLan: effectiveLan,
+            mode: effectiveMode,
+            tunEnabled: effectiveTun
+        )
+        try await validateYamlWithMihomoAsync(previewRuntime)
+
+        SystemTools.saveCustomNodes(merged)
+        try? FileManager.default.removeItem(at: SystemTools.profileBackupURL(id: Self.customNodesProfileId))
+        try Self.saveProfileYaml(id: Self.customNodesProfileId, yaml: yaml)
+
+        let (nodeCount, ruleCount) = Self.countNodesAndRules(yaml)
+        let meta = ProfileMeta(
+            id: Self.customNodesProfileId,
+            name: "Custom Nodes",
+            url: nil,
+            updated_at: nowHM(),
+            node_count: nodeCount,
+            rule_count: ruleCount,
+            upload_used: nil,
+            download_used: nil,
+            total_quota: nil,
+            expire_ts: nil
+        )
+
+        lock.withLock {
+            if let idx = self.profileStore.profiles.firstIndex(where: { $0.id == Self.customNodesProfileId }) {
+                var updated = meta
+                updated.name = self.profileStore.profiles[idx].name
+                self.profileStore.profiles[idx] = updated
+            } else {
+                self.profileStore.profiles.append(meta)
+            }
+            self.profileStore.active_id = Self.customNodesProfileId
+            Self.saveStore(self.profileStore)
+        }
+
+        try await applyConfigYaml(yaml, preservePrefs: true)
+        pushLog(level: "info", message: "Imported \(parsed.count) share link node(s) into Custom Nodes (total \(merged.count))")
+        return meta
+    }
+
+    func getCustomNodes() -> [ParsedProxyNode] {
+        SystemTools.loadCustomNodes()
+    }
+
+    func deleteCustomNode(id nodeId: String) async throws {
+        var nodes = SystemTools.loadCustomNodes()
+        nodes.removeAll { $0.id == nodeId }
+        SystemTools.saveCustomNodes(nodes)
+
+        let yaml = ShareLinkParser.synthesizeMihomoYaml(nodes: nodes)
+        try? FileManager.default.removeItem(at: SystemTools.profileBackupURL(id: Self.customNodesProfileId))
+        try Self.saveProfileYaml(id: Self.customNodesProfileId, yaml: yaml)
+
+        let (nodeCount, ruleCount) = Self.countNodesAndRules(yaml)
+        let isActive = lock.withLock { () -> Bool in
+            if let idx = self.profileStore.profiles.firstIndex(where: { $0.id == Self.customNodesProfileId }) {
+                self.profileStore.profiles[idx].node_count = nodeCount
+                self.profileStore.profiles[idx].rule_count = ruleCount
+                self.profileStore.profiles[idx].updated_at = nowHM()
+                Self.saveStore(self.profileStore)
+            }
+            return self.profileStore.active_id == Self.customNodesProfileId
+        }
+        if isActive {
+            try await applyConfigYaml(yaml, preservePrefs: true)
+        }
+        pushLog(level: "info", message: "Removed custom node (remaining \(nodes.count))")
+    }
+
+    func getCdnOptimizeState() -> CdnOptimizeState {
+        let (activeId, currentYaml) = lock.withLock { (profileStore.active_id, rawYaml) }
+        let backupURL = SystemTools.profileBackupURL(id: activeId)
+        let hasBackup = FileManager.default.fileExists(atPath: backupURL.path)
+        let sourceYaml = (hasBackup ? (try? String(contentsOf: backupURL, encoding: .utf8)) : nil) ?? currentYaml
+        let nodes = CdnOptimizer.scanYamlCdnNodes(sourceYaml)
+        return CdnOptimizeState(
+            eligibleNodes: nodes,
+            hasBackup: hasBackup,
+            appliedHost: nil,
+            expandedCount: 0
+        )
+    }
+
+    func applyCdnPreferredHost(_ host: String, targetNodeName: String? = nil) async throws -> Int {
+        let trimmedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedHost.isEmpty else {
+            throw CoreError("Preferred domain or IP cannot be empty")
+        }
+
+        let (activeId, currentYaml) = lock.withLock { (profileStore.active_id, rawYaml) }
+        let backupURL = SystemTools.profileBackupURL(id: activeId)
+        let baseYaml: String
+        if let existing = try? String(contentsOf: backupURL, encoding: .utf8), !existing.isEmpty {
+            baseYaml = existing
+        } else {
+            baseYaml = currentYaml
+            SystemTools.ensureConfigDirs()
+            try baseYaml.write(to: backupURL, atomically: true, encoding: .utf8)
+        }
+
+        let (rewritten, count) = CdnOptimizer.applyPreferredServerToYaml(
+            baseYaml,
+            preferredHost: trimmedHost,
+            targetNodeName: targetNodeName
+        )
+        guard count > 0 else {
+            throw CoreError("No CDN-eligible nodes (TLS + WS/gRPC/H2) found in active profile")
+        }
+
+        try await applyConfigYaml(rewritten, preservePrefs: true)
+
+        if activeId == Self.customNodesProfileId {
+            let updatedNodes = SystemTools.loadCustomNodes().map { node -> ParsedProxyNode in
+                guard node.isCdnEligible && (targetNodeName == nil || node.name == targetNodeName) else {
+                    return node
+                }
+                return node.applyingPreferredServer(trimmedHost)
+            }
+            SystemTools.saveCustomNodes(updatedNodes)
+        }
+
+        pushLog(level: "info", message: "Applied CDN preferred host '\(trimmedHost)' to \(count) node(s)")
+        return count
+    }
+
+    func expandCdnPreferredNodes(hosts: [String], targetNodeName: String? = nil) async throws -> Int {
+        let cleanHosts = hosts
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !cleanHosts.isEmpty else {
+            throw CoreError("At least one preferred domain or IP is required")
+        }
+
+        let (activeId, currentYaml) = lock.withLock { (profileStore.active_id, rawYaml) }
+        let backupURL = SystemTools.profileBackupURL(id: activeId)
+        let baseYaml: String
+        if let existing = try? String(contentsOf: backupURL, encoding: .utf8), !existing.isEmpty {
+            baseYaml = existing
+        } else {
+            baseYaml = currentYaml
+            SystemTools.ensureConfigDirs()
+            try baseYaml.write(to: backupURL, atomically: true, encoding: .utf8)
+        }
+
+        let (expanded, created) = CdnOptimizer.expandCdnNodeInYaml(
+            baseYaml,
+            targetNodeName: targetNodeName,
+            preferredHosts: cleanHosts,
+            groupName: CdnOptimizer.preferredGroupName
+        )
+        guard created > 0 else {
+            throw CoreError("No CDN-eligible nodes (TLS + WS/gRPC/H2) found in active profile")
+        }
+
+        try await applyConfigYaml(expanded, preservePrefs: true)
+
+        // Kick off real end-to-end proxy delay test on the new CDN-Auto url-test group after reload settles
+        if isProcessRunning {
+            Task.detached { [weak self] in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                try? await self?.testGroupDelays(group: CdnOptimizer.preferredGroupName)
+            }
+        }
+        pushLog(level: "info", message: "Expanded \(created) CDN preferred node(s) into \(CdnOptimizer.preferredGroupName)")
+        return created
+    }
+
+    func restoreCdnOriginalYaml() async throws {
+        let activeId = lock.withLock { profileStore.active_id }
+        let backupURL = SystemTools.profileBackupURL(id: activeId)
+        guard let original = try? String(contentsOf: backupURL, encoding: .utf8), !original.isEmpty else {
+            throw CoreError("No original backup found to restore")
+        }
+
+        try await applyConfigYaml(original, preservePrefs: true)
+        try? FileManager.default.removeItem(at: backupURL)
+
+        if activeId == Self.customNodesProfileId {
+            let restored = SystemTools.loadCustomNodes().map { $0.restoringOriginalServer() }
+            SystemTools.saveCustomNodes(restored)
+        }
+        pushLog(level: "info", message: "Restored original node server addresses")
     }
 
     // MARK: - Subscription Fetcher (Native Apple URLSession TLS)
@@ -1714,16 +1937,20 @@ final class MihomoCore: @unchecked Sendable {
         if trimmed.contains("proxies:") || trimmed.contains("proxy-groups:") {
             return body
         }
-        // Try Base64 decoding for ss:// subscription lists
-        let decoded: String
-        if let d = Data(base64Encoded: trimmed.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: "\r", with: "")),
-           let s = String(data: d, encoding: .utf8) {
-            decoded = s
-        } else {
-            decoded = trimmed
+        // Try Base64 decoding (may contain Clash YAML or v2rayN share-link list)
+        if let decoded = ShareLinkParser.decodeBase64Flexible(trimmed) {
+            if decoded.contains("proxies:") || decoded.contains("proxy-groups:") {
+                return decoded
+            }
+            let parsedFromB64 = ShareLinkParser.parseMany(decoded)
+            if !parsedFromB64.isEmpty {
+                return ShareLinkParser.synthesizeMihomoYaml(nodes: parsedFromB64)
+            }
         }
-        if decoded.contains("proxies:") {
-            return decoded
+        // Try plain-text share links (vless://, vmess://, trojan://, ss://, hy2://, tuic://)
+        let parsedDirect = ShareLinkParser.parseMany(trimmed)
+        if !parsedDirect.isEmpty {
+            return ShareLinkParser.synthesizeMihomoYaml(nodes: parsedDirect)
         }
         return body
     }

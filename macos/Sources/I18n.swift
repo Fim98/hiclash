@@ -35,6 +35,7 @@ struct Messages {
     let enhancedModeTun: String
     let subscriptions: String
     let defaultProfileName: String
+    let customNodesProfileName: String
     let connectionsAndLogs: String
     let activeCount: (UInt64) -> String
     let reloadConfig: String
@@ -145,6 +146,29 @@ struct Messages {
     let installingUpdate: String
     let viewOnGitHub: String
     let checkAgain: String
+    // Custom nodes & CDN optimizer
+    let customNodesTitle: String
+    let manageNodes: String
+    let noCustomNodes: String
+    let copyShareLink: String
+    let cdnOptimizeEntry: String
+    let cdnOptimizeTitle: String
+    let cdnEligibleCount: (Int) -> String
+    let cdnNoEligible: String
+    let cdnTargetAll: (Int) -> String
+    let cdnTargetLabel: String
+    let cdnHostPlaceholder: String
+    let cdnAddHost: String
+    let cdnProbeAll: String
+    let cdnProbing: String
+    let cdnApplyFastest: String
+    let cdnExpandTop: String
+    let cdnRestoreOriginal: String
+    let cdnRestoredBadge: String
+    let cdnOptimizedBadge: String
+    let cdnApplyHint: String
+    let cdnAppliedCount: (Int) -> String
+    let cdnExpandedCount: (Int) -> String
 
     static func forLang(_ lang: ResolvedLang) -> Messages {
         switch lang {
@@ -167,6 +191,7 @@ struct Messages {
         enhancedModeTun: "增强模式 (TUN)",
         subscriptions: "订阅管理...",
         defaultProfileName: "默认配置",
+        customNodesProfileName: "自建节点",
         connectionsAndLogs: "连接与日志...",
         activeCount: { "\($0) 活跃" },
         reloadConfig: "重载配置",
@@ -196,7 +221,7 @@ struct Messages {
         unsupported: "暂不支持",
         ping: "测速",
         subscriptionsTitle: "订阅管理",
-        subUrlPlaceholder: "粘贴 Clash 订阅链接 (https://...)",
+        subUrlPlaceholder: "订阅链接或 vless/vmess/hy2 节点...",
         subNamePlaceholder: "名称（留空自动识别）",
         pasteUrl: "粘贴",
         importSub: "导入订阅",
@@ -269,7 +294,29 @@ struct Messages {
         verifyingUpdate: "正在校验 SHA-256 与签名...",
         installingUpdate: "正在替换并重启 hiclash...",
         viewOnGitHub: "在 GitHub 查看",
-        checkAgain: "重新检查"
+        checkAgain: "重新检查",
+        customNodesTitle: "自建节点",
+        manageNodes: "管理节点",
+        noCustomNodes: "暂无自建节点，可直接粘贴 vless://、vmess:// 等链接导入",
+        copyShareLink: "复制分享链接",
+        cdnOptimizeEntry: "优选域名 / IP...",
+        cdnOptimizeTitle: "优选域名 / IP",
+        cdnEligibleCount: { "\($0) 个 CDN 节点" },
+        cdnNoEligible: "当前配置暂无支持 CDN 优选的节点（需 TLS + WS/gRPC/H2 且非 Reality）",
+        cdnTargetAll: { "全部 CDN 节点 (\($0))" },
+        cdnTargetLabel: "目标节点",
+        cdnHostPlaceholder: "添加优选域名或 IP（可批量粘贴）",
+        cdnAddHost: "添加",
+        cdnProbeAll: "测速",
+        cdnProbing: "测速中...",
+        cdnApplyFastest: "应用最快",
+        cdnExpandTop: "裂变 Top 5 进自动优选组",
+        cdnRestoreOriginal: "还原原地址",
+        cdnRestoredBadge: "已还原",
+        cdnOptimizedBadge: "已优选",
+        cdnApplyHint: "点击任意域名/IP 即可一键替换 server（自动保留原 SNI 与 Host）",
+        cdnAppliedCount: { "已为 \($0) 个节点应用优选地址" },
+        cdnExpandedCount: { "已生成 \($0) 个优选节点并加入 CDN-Auto 组" }
     )
 
     static let en = Messages(
@@ -286,6 +333,7 @@ struct Messages {
         enhancedModeTun: "Enhanced Mode (TUN)",
         subscriptions: "Subscriptions...",
         defaultProfileName: "Default",
+        customNodesProfileName: "Custom Nodes",
         connectionsAndLogs: "Connections & Logs...",
         activeCount: { "\($0) active" },
         reloadConfig: "Reload Config",
@@ -315,7 +363,7 @@ struct Messages {
         unsupported: "Unsupported",
         ping: "Ping",
         subscriptionsTitle: "Subscriptions",
-        subUrlPlaceholder: "Paste Clash subscription URL (https://...)",
+        subUrlPlaceholder: "Subscription URL or vless/vmess/hy2 link...",
         subNamePlaceholder: "Name (optional)",
         pasteUrl: "Paste",
         importSub: "Import",
@@ -388,6 +436,28 @@ struct Messages {
         verifyingUpdate: "Verifying SHA-256 & signature...",
         installingUpdate: "Installing & relaunching...",
         viewOnGitHub: "View on GitHub",
-        checkAgain: "Check Again"
+        checkAgain: "Check Again",
+        customNodesTitle: "Custom Nodes",
+        manageNodes: "Manage Nodes",
+        noCustomNodes: "No custom nodes yet. Paste vless://, vmess://, trojan://, ss://, or hy2:// links to import.",
+        copyShareLink: "Copy Share Link",
+        cdnOptimizeEntry: "CDN Preferred Domain / IP...",
+        cdnOptimizeTitle: "CDN Optimizer",
+        cdnEligibleCount: { "\($0) CDN nodes" },
+        cdnNoEligible: "No CDN-eligible nodes in active profile (requires TLS + WS/gRPC/H2, non-Reality).",
+        cdnTargetAll: { "All CDN Nodes (\($0))" },
+        cdnTargetLabel: "Target",
+        cdnHostPlaceholder: "Add preferred domain or IP (multi-paste)",
+        cdnAddHost: "Add",
+        cdnProbeAll: "Probe",
+        cdnProbing: "Probing...",
+        cdnApplyFastest: "Apply Fastest",
+        cdnExpandTop: "Expand Top 5 into CDN-Auto",
+        cdnRestoreOriginal: "Restore Original",
+        cdnRestoredBadge: "Restored",
+        cdnOptimizedBadge: "Optimized",
+        cdnApplyHint: "Click any domain/IP to replace server while preserving original SNI & Host.",
+        cdnAppliedCount: { "Applied preferred host to \($0) node(s)" },
+        cdnExpandedCount: { "Created \($0) preferred node(s) in CDN-Auto" }
     )
 }

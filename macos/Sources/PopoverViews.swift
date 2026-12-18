@@ -25,6 +25,10 @@ struct PopoverRootView: View {
                     CoreDetailView(store: store)
                 case .profiles:
                     ProfilesView(store: store)
+                case .customNodes:
+                    CustomNodesView(store: store)
+                case .cdnOptimize:
+                    CdnOptimizeView(store: store)
                 case .group(let name):
                     GroupDetailView(store: store, groupName: name)
                 case .activity:
@@ -44,10 +48,18 @@ struct PopoverRootView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if let info = store.infoBanner {
+                InfoToast(message: info) {
+                    store.infoBanner = nil
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .frame(width: 296)
         .animation(.easeInOut(duration: 0.16), value: store.errorBanner)
+        .animation(.easeInOut(duration: 0.16), value: store.infoBanner)
     }
 }
 
@@ -274,6 +286,45 @@ private struct ErrorToast: View {
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.red.opacity(0.28), lineWidth: 0.75)
+        )
+        .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+    }
+}
+
+private struct InfoToast: View {
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 12))
+                .foregroundColor(.green)
+            Text(message)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundColor(.primary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.green.opacity(0.10))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.green.opacity(0.28), lineWidth: 0.75)
         )
         .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
     }
@@ -730,6 +781,26 @@ private struct ProfilesView: View {
                     .padding(.horizontal, 10)
                     .padding(.top, 10)
 
+                    HoverMenuRow(title: store.t.cdnOptimizeEntry, action: { store.openCdnOptimizer() }) {
+                        HStack(spacing: 5) {
+                            if store.cdnState.hasBackup {
+                                Text(store.t.cdnOptimizedBadge)
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(.green)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.green.opacity(0.14)))
+                            } else if !store.cdnState.eligibleNodes.isEmpty {
+                                Text(store.t.cdnEligibleCount(store.cdnState.eligibleNodes.count))
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.secondary.opacity(0.6))
+                        }
+                    }
+
                     PopoverDivider()
 
                     VStack(spacing: 2) {
@@ -867,6 +938,20 @@ private struct ProfilePillRow: View {
                             .help(store.t.copySubUrl)
                         }
 
+                        if prof.id == MihomoCore.customNodesProfileId {
+                            Button {
+                                store.openCustomNodes()
+                            } label: {
+                                Image(systemName: "list.bullet")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundColor(.accentColor)
+                                    .frame(width: 22, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(store.t.manageNodes)
+                        }
+
                         if prof.id != "default" {
                             Button {
                                 renameDraft = prof.name
@@ -932,6 +1017,363 @@ private struct ProfilePillRow: View {
                         ? Color.accentColor.opacity(0.11)
                         : (hovered ? Color.primary.opacity(0.065) : Color.clear)
                 )
+        )
+        .onHover { hovered = $0 }
+    }
+}
+
+// MARK: - 3B. Custom Nodes Pool (v2rayN Share Links)
+
+private struct CustomNodesView: View {
+    @ObservedObject var store: AppStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SubHeader(title: store.t.customNodesTitle, backLabel: store.t.back) {
+                store.route = .profiles
+            } trailing: {
+                if !store.customNodes.isEmpty {
+                    HeaderActionButton(label: store.t.cdnOptimizeTitle) {
+                        store.openCdnOptimizer()
+                    }
+                }
+            }
+
+            VStack(spacing: 8) {
+                GroupedCard {
+                    HStack(spacing: 6) {
+                        TextField(store.t.subUrlPlaceholder, text: $store.subUrlInput)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 11.5))
+                            .onSubmit { store.addSubscription() }
+
+                        Button(store.t.pasteUrl) {
+                            store.pasteSubUrl()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button(store.importingSub ? "..." : store.t.importSub) {
+                            store.addSubscription()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(store.importingSub)
+                    }
+                    .padding(8)
+                }
+                .padding(.horizontal, 10)
+                .padding(.top, 10)
+
+                PopoverDivider()
+
+                if store.customNodes.isEmpty {
+                    Spacer()
+                    Text(store.t.noCustomNodes)
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                    Spacer()
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(spacing: 2) {
+                            ForEach(store.customNodes) { node in
+                                CustomNodeRow(store: store, node: node)
+                            }
+                        }
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 10)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct CustomNodeRow: View {
+    @ObservedObject var store: AppStore
+    let node: ParsedProxyNode
+    @State private var hovered = false
+
+    var body: some View {
+        let isCopied = store.copiedNodeId == node.id
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(node.name)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                    Text(node.type.uppercased())
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.primary.opacity(0.065)))
+                    if node.isCdnEligible {
+                        Text("CDN")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundColor(node.isCdnOptimized ? .green : .accentColor)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill((node.isCdnOptimized ? Color.green : Color.accentColor).opacity(0.14)))
+                    }
+                }
+                Text("\(node.server):\(node.port)")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundColor(node.isCdnOptimized ? .green : .secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            HStack(spacing: 2) {
+                Button {
+                    store.copyCustomNodeUri(id: node.id, uri: node.rawUri)
+                } label: {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 10.5, weight: isCopied ? .semibold : .regular))
+                        .foregroundColor(isCopied ? .green : .secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(store.t.copyShareLink)
+
+                Button {
+                    store.deleteCustomNode(id: node.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(.red.opacity(0.8))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(store.t.deleteProfile)
+            }
+            .opacity(hovered || isCopied ? 1.0 : 0.72)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(hovered ? Color.primary.opacity(0.065) : Color.clear)
+        )
+        .onHover { hovered = $0 }
+    }
+}
+
+// MARK: - 3C. CDN Preferred Domain / IP Optimizer View
+
+private struct CdnOptimizeView: View {
+    @ObservedObject var store: AppStore
+
+    var body: some View {
+        let eligible = store.cdnState.eligibleNodes
+
+        VStack(spacing: 0) {
+            SubHeader(title: store.t.cdnOptimizeTitle, backLabel: store.t.back) {
+                store.route = .profiles
+            } trailing: {
+                let probeLabel: String = {
+                    if let prog = store.cdnProbeProgress {
+                        return "\(prog.done)/\(prog.total)"
+                    }
+                    return store.probingCdnHosts ? store.t.cdnProbing : store.t.cdnProbeAll
+                }()
+                HeaderActionButton(
+                    label: probeLabel,
+                    disabled: store.probingCdnHosts || store.preferredHosts.isEmpty
+                ) {
+                    store.probePreferredHosts()
+                }
+            }
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 10) {
+                    // 1. Target CDN Node(s) Card
+                    GroupedCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            if eligible.isEmpty {
+                                Text(store.t.cdnNoEligible)
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                HStack(spacing: 6) {
+                                    Text(store.t.cdnTargetLabel)
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundColor(.secondary)
+                                    Spacer()
+                                    Picker("", selection: $store.cdnSelectedTarget) {
+                                        Text(store.t.cdnTargetAll(eligible.count)).tag("")
+                                        ForEach(eligible) { node in
+                                            Text("\(node.name) (\(node.type)/\(node.network))").tag(node.name)
+                                        }
+                                    }
+                                    .labelsHidden()
+                                    .controlSize(.small)
+                                    .frame(maxWidth: 185)
+                                }
+
+                                HStack(spacing: 6) {
+                                    Button {
+                                        store.applyFastestPreferredHost()
+                                    } label: {
+                                        Text(store.t.cdnApplyFastest)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .controlSize(.small)
+                                    .disabled(store.applyingCdn || store.preferredHosts.isEmpty)
+
+                                    if store.cdnState.hasBackup {
+                                        Button {
+                                            store.restoreCdnOriginal()
+                                        } label: {
+                                            Text(store.t.cdnRestoreOriginal)
+                                                .font(.system(size: 11.5, weight: .medium))
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                        .disabled(store.applyingCdn)
+                                    }
+                                }
+
+                                Button {
+                                    store.expandTopPreferredHosts(limit: 5)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "bolt.horizontal.fill")
+                                            .font(.system(size: 10))
+                                        Text(store.t.cdnExpandTop)
+                                            .font(.system(size: 11.5, weight: .medium))
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(store.applyingCdn || store.preferredHosts.isEmpty)
+                            }
+                        }
+                        .padding(10)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 10)
+
+                    // 2. Add custom preferred domains / IPs
+                    GroupedCard {
+                        HStack(spacing: 6) {
+                            TextField(store.t.cdnHostPlaceholder, text: $store.newPreferredHostInput)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(size: 11.5))
+                                .onSubmit { store.addPreferredHostsFromInput() }
+
+                            Button(store.t.cdnAddHost) {
+                                store.addPreferredHostsFromInput()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                        .padding(8)
+                    }
+                    .padding(.horizontal, 10)
+
+                    if !eligible.isEmpty {
+                        HStack(spacing: 4) {
+                            Text(store.t.cdnApplyHint)
+                                .font(.system(size: 10.5))
+                                .foregroundColor(.secondary)
+                            Spacer(minLength: 4)
+                            Text("\(store.preferredHosts.count)")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundColor(.secondary.opacity(0.8))
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, 14)
+                    }
+
+                    // 3. Preferred host list (LazyVStack for smooth 350+ host scrolling)
+                    LazyVStack(spacing: 2) {
+                        ForEach(store.preferredHosts) { item in
+                            PreferredHostRow(
+                                store: store,
+                                item: item,
+                                canApply: !eligible.isEmpty && !store.applyingCdn
+                            )
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 10)
+                }
+            }
+        }
+    }
+}
+
+private struct PreferredHostRow: View {
+    @ObservedObject var store: AppStore
+    let item: PreferredHostEntry
+    let canApply: Bool
+    @State private var hovered = false
+
+    private var rttText: String {
+        if let ms = item.latency_ms { return "\(ms) ms" }
+        if item.failed { return store.t.timeout }
+        return ""
+    }
+
+    private var rttColor: Color {
+        if let ms = item.latency_ms {
+            if ms < 100 { return .green }
+            if ms < 240 { return .orange }
+            return .red
+        }
+        return item.failed ? .red : .secondary
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button {
+                if canApply {
+                    store.applyPreferredHost(item.host)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(item.host)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if !rttText.isEmpty {
+                        Text(rttText)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(rttColor)
+                            .monospacedDigit()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canApply)
+
+            Button {
+                store.removePreferredHost(item.host)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundColor(.secondary.opacity(hovered ? 0.9 : 0.45))
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(hovered ? Color.primary.opacity(0.065) : Color.clear)
         )
         .onHover { hovered = $0 }
     }

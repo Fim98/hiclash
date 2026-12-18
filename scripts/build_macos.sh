@@ -100,6 +100,8 @@ swiftc \
   "$ROOT_DIR"/macos/Sources/*.swift \
   -framework AppKit \
   -framework SwiftUI \
+  -framework Network \
+  -framework Security \
   -o "$MACOS_DIR/hiclash"
 
 strip "$MACOS_DIR/hiclash"

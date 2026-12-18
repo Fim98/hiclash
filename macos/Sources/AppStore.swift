@@ -7,6 +7,8 @@ enum PopoverRoute: Equatable {
     case home
     case core
     case profiles
+    case customNodes
+    case cdnOptimize
     case group(String)
     case activity
     case settings
@@ -47,6 +49,16 @@ final class AppStore: ObservableObject {
     @Published var reloadedOk: Bool = false
     @Published var portSavedOk: Bool = false
     @Published var errorBanner: String? = nil
+    @Published var infoBanner: String? = nil
+    @Published var customNodes: [ParsedProxyNode] = []
+    @Published var copiedNodeId: String? = nil
+    @Published var preferredHosts: [PreferredHostEntry] = []
+    @Published var newPreferredHostInput: String = ""
+    @Published var cdnState: CdnOptimizeState = CdnOptimizeState()
+    @Published var cdnSelectedTarget: String = "" // "" means all CDN nodes
+    @Published var probingCdnHosts: Bool = false
+    @Published var cdnProbeProgress: (done: Int, total: Int)? = nil
+    @Published var applyingCdn: Bool = false
     @Published var updatePhase: UpdatePhase = .idle
     @Published var autoCheckUpdates: Bool {
         didSet {
@@ -62,8 +74,10 @@ final class AppStore: ObservableObject {
     private var upToDateTask: Task<Void, Never>?
     private var downloadTask: Task<Void, Never>?
     private var errorTask: Task<Void, Never>?
+    private var infoTask: Task<Void, Never>?
     private var copyTask: Task<Void, Never>?
     private var copyProfileTask: Task<Void, Never>?
+    private var copyNodeTask: Task<Void, Never>?
     private var reloadTask: Task<Void, Never>?
     private var portOkTask: Task<Void, Never>?
     private var refreshing = false
@@ -86,6 +100,9 @@ final class AppStore: ObservableObject {
         }
         self.yamlDraft = core.getConfigYaml()
         self.portInput = extractPort(from: core.currentListenAddr)
+        self.customNodes = core.getCustomNodes()
+        self.preferredHosts = SystemTools.loadPreferredHosts()
+        self.cdnState = core.getCdnOptimizeState()
 
         // Auto-start Mihomo on launch
         Task { [weak self] in
@@ -145,6 +162,7 @@ final class AppStore: ObservableObject {
     }
 
     func showError(_ message: String) {
+        infoBanner = nil
         errorBanner = message
         errorTask?.cancel()
         errorTask = Task {
@@ -153,6 +171,37 @@ final class AppStore: ObservableObject {
                 errorBanner = nil
             }
         }
+    }
+
+    func showInfo(_ message: String) {
+        errorBanner = nil
+        infoBanner = message
+        infoTask?.cancel()
+        infoTask = Task {
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            if !Task.isCancelled {
+                infoBanner = nil
+            }
+        }
+    }
+
+    func openCustomNodes() {
+        customNodes = core.getCustomNodes()
+        route = .customNodes
+    }
+
+    func openCdnOptimizer() {
+        preferredHosts = SystemTools.loadPreferredHosts()
+        cdnState = core.getCdnOptimizeState()
+        if !cdnSelectedTarget.isEmpty && !cdnState.eligibleNodes.contains(where: { $0.name == cdnSelectedTarget }) {
+            cdnSelectedTarget = ""
+        }
+        route = .cdnOptimize
+    }
+
+    func refreshAuxState() {
+        customNodes = core.getCustomNodes()
+        cdnState = core.getCdnOptimizeState()
     }
 
     func openSettings() {
@@ -166,6 +215,9 @@ final class AppStore: ObservableObject {
         guard let profile else { return t.defaultProfileName }
         if profile.id == "default" && profile.name == "Default" {
             return t.defaultProfileName
+        }
+        if profile.id == MihomoCore.customNodesProfileId && profile.name == "Custom Nodes" {
+            return t.customNodesProfileName
         }
         return profile.name
     }
@@ -413,6 +465,10 @@ final class AppStore: ObservableObject {
     func pasteSubUrl() {
         if let str = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !str.isEmpty {
+            if ShareLinkParser.looksLikeShareLinks(str) {
+                subUrlInput = str
+                return
+            }
             let parsed = MihomoCore.parseSubscriptionInput(rawUrl: str, rawName: subNameInput)
             subUrlInput = parsed.url
             if subNameInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !parsed.name.isEmpty {
@@ -438,6 +494,181 @@ final class AppStore: ObservableObject {
                 self.subUrlInput = ""
                 self.subNameInput = ""
                 self.yamlDraft = self.core.getConfigYaml()
+                self.refreshAuxState()
+            } catch {
+                self.showError(error.localizedDescription)
+            }
+            await self.refreshAsync()
+        }
+    }
+
+    func copyCustomNodeUri(id: String, uri: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(uri, forType: .string)
+        copiedNodeId = id
+        copyNodeTask?.cancel()
+        copyNodeTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if !Task.isCancelled && self.copiedNodeId == id {
+                self.copiedNodeId = nil
+            }
+        }
+    }
+
+    func deleteCustomNode(id: String) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.core.deleteCustomNode(id: id)
+                self.refreshAuxState()
+                self.yamlDraft = self.core.getConfigYaml()
+            } catch {
+                self.showError(error.localizedDescription)
+            }
+            await self.refreshAsync()
+        }
+    }
+
+    // MARK: - CDN Preferred Domain / IP Optimizer Actions
+
+    func addPreferredHostsFromInput() {
+        let raw = newPreferredHostInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return }
+        let separators = CharacterSet.newlines.union(CharacterSet(charactersIn: ",; \t"))
+        let tokens = raw.components(separatedBy: separators)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !tokens.isEmpty else { return }
+
+        var existing = Set(preferredHosts.map(\.host))
+        var added = false
+        for token in tokens {
+            guard let parsed = CdnOptimizer.parseHostToken(token),
+                  !existing.contains(parsed.host) else { continue }
+            preferredHosts.append(PreferredHostEntry(host: parsed.host, port: parsed.port, latency_ms: nil, failed: false))
+            existing.insert(parsed.host)
+            added = true
+        }
+        if added {
+            SystemTools.savePreferredHosts(preferredHosts)
+        }
+        newPreferredHostInput = ""
+    }
+
+    func removePreferredHost(_ host: String) {
+        preferredHosts.removeAll { $0.host == host }
+        SystemTools.savePreferredHosts(preferredHosts)
+    }
+
+    func probePreferredHosts() {
+        guard !probingCdnHosts else { return }
+        let entries = preferredHosts
+        guard !entries.isEmpty else { return }
+        // Determine target CDN node's SNI so probe validates genuine CDN routing (filters out non-CF/domestic IPs!)
+        let targetNode: CdnNodeSummary? = {
+            if !cdnSelectedTarget.isEmpty {
+                return cdnState.eligibleNodes.first(where: { $0.name == cdnSelectedTarget })
+            }
+            return cdnState.eligibleNodes.first
+        }()
+        let verifySni = targetNode.flatMap { ($0.sni?.isEmpty == false) ? $0.sni : $0.server }
+
+        probingCdnHosts = true
+        cdnProbeProgress = (0, entries.count)
+        Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.probingCdnHosts = false
+                self.cdnProbeProgress = nil
+            }
+            let results = await CdnOptimizer.probeHosts(entries, verifySni: verifySni, maxConcurrency: 20) { done, total in
+                Task { @MainActor [weak self] in
+                    self?.cdnProbeProgress = (done, total)
+                }
+            }
+            var updated = self.preferredHosts.map { item -> PreferredHostEntry in
+                var copy = item
+                if let rtt = results[item.host] ?? nil {
+                    copy.latency_ms = rtt
+                    copy.failed = false
+                } else {
+                    copy.latency_ms = nil
+                    copy.failed = true
+                }
+                return copy
+            }
+            updated.sort { a, b in
+                switch (a.latency_ms, b.latency_ms) {
+                case let (x?, y?): return x < y
+                case (_?, nil): return true
+                case (nil, _?): return false
+                case (nil, nil): return !a.failed && b.failed
+                }
+            }
+            self.preferredHosts = updated
+            SystemTools.savePreferredHosts(updated)
+        }
+    }
+
+    func applyPreferredHost(_ host: String) {
+        guard !applyingCdn else { return }
+        let target: String? = cdnSelectedTarget.isEmpty ? nil : cdnSelectedTarget
+        applyingCdn = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.applyingCdn = false }
+            do {
+                let count = try await self.core.applyCdnPreferredHost(host, targetNodeName: target)
+                self.refreshAuxState()
+                self.yamlDraft = self.core.getConfigYaml()
+                self.showInfo(self.t.cdnAppliedCount(count))
+            } catch {
+                self.showError(error.localizedDescription)
+            }
+            await self.refreshAsync()
+        }
+    }
+
+    func applyFastestPreferredHost() {
+        if let fastest = preferredHosts.first(where: { $0.latency_ms != nil }) ?? preferredHosts.first {
+            applyPreferredHost(fastest.host)
+        }
+    }
+
+    func expandTopPreferredHosts(limit: Int = 5) {
+        guard !applyingCdn else { return }
+        let alive = preferredHosts.filter { $0.latency_ms != nil }.map(\.host)
+        let candidates = alive.isEmpty ? preferredHosts.map(\.host) : alive
+        let topHosts = Array(candidates.prefix(limit))
+        guard !topHosts.isEmpty else { return }
+        let target: String? = cdnSelectedTarget.isEmpty ? nil : cdnSelectedTarget
+        applyingCdn = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.applyingCdn = false }
+            do {
+                let created = try await self.core.expandCdnPreferredNodes(hosts: topHosts, targetNodeName: target)
+                self.refreshAuxState()
+                self.yamlDraft = self.core.getConfigYaml()
+                self.showInfo(self.t.cdnExpandedCount(created))
+            } catch {
+                self.showError(error.localizedDescription)
+            }
+            await self.refreshAsync()
+        }
+    }
+
+    func restoreCdnOriginal() {
+        guard !applyingCdn else { return }
+        applyingCdn = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.applyingCdn = false }
+            do {
+                try await self.core.restoreCdnOriginalYaml()
+                self.refreshAuxState()
+                self.yamlDraft = self.core.getConfigYaml()
+                self.showInfo(self.t.cdnRestoredBadge)
             } catch {
                 self.showError(error.localizedDescription)
             }
@@ -505,6 +736,7 @@ final class AppStore: ObservableObject {
             do {
                 try await self.core.selectProfile(id: id)
                 self.yamlDraft = self.core.getConfigYaml()
+                self.refreshAuxState()
             } catch {
                 self.showError(error.localizedDescription)
             }
@@ -518,6 +750,7 @@ final class AppStore: ObservableObject {
             do {
                 try await self.core.deleteProfile(id: id)
                 self.yamlDraft = self.core.getConfigYaml()
+                self.refreshAuxState()
             } catch {
                 self.showError(error.localizedDescription)
             }
