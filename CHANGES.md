@@ -1,3 +1,7 @@
+## hiclash v2.0.13
+
+- Updated updater repository and release channel URLs to `Fim98/hiclash` following the repository rename.
+
 ## hiclash v2.0.12
 
 - Enabled periodic background update checks (on launch + every 4h) and silent download/verification for both OTA patches and binary updates.
