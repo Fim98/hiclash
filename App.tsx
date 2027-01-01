@@ -26,11 +26,11 @@ import {
   disposeStore,
   formatSpeed,
   initStore,
+  mainWindowOpen,
   popoverRoute,
   snapshot,
   toastText,
 } from "./src/store/appStore";
-import { Btn } from "./src/ui/primitives";
 
 function positionAtIcon(icon: Bounds, size: Size): Point {
   const inside = (b: Bounds, p: Point) =>
@@ -75,16 +75,54 @@ function openTrayPopover(bounds: Bounds | null) {
   }).focus();
 }
 
-function MainApp() {
+function focusMainWindow(page?: "overview" | "settings") {
+  if (page) activePage.set(page);
+  mainWindowOpen.set(true);
+  setTimeout(() => {
+    Window.get("main")?.focus();
+  }, 0);
+}
+
+function MainWindowBody() {
   const win = currentWindow();
   win.set({
     closeOnPress: false,
     titleBar: { style: "hidden", height: 38, controlsOffset: { x: 14, y: 12 } },
   });
-  win.on("closePress", () => win.hide());
+  win.on("closePress", () => mainWindowOpen.set(false));
 
+  return (
+    <View class="flex-1 flex-row bg-transparent">
+      <Sidebar />
+
+      <View class="relative flex-1 bg-white dark:bg-[#11131A]">
+        {/* Invisible top drag bar for seamless frameless window movement */}
+        <View desktop={{ windowDrag: true }} class="h-8 w-full" />
+
+        <View class="flex-1">
+          <If when={activePage() === "overview"}><OverviewPage /></If>
+          <If when={activePage() === "proxies"}><ProxiesPage /></If>
+          <If when={activePage() === "profiles"}><ProfilesPage /></If>
+          <If when={activePage() === "connections"}><ConnectionsPage /></If>
+          <If when={activePage() === "logs"}><LogsPage /></If>
+          <If when={activePage() === "settings"}><SettingsPage /></If>
+        </View>
+
+        {/* Bottom Toast */}
+        <If when={Boolean(toastText())}>
+          <View class="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-1.5 dark:bg-zinc-100">
+            <Text class="text-xs font-semibold text-white dark:text-zinc-900">{toastText() ?? ""}</Text>
+          </View>
+        </If>
+      </View>
+    </View>
+  );
+}
+
+function AppRoot() {
   initStore();
-  const stopReopen = Application.on("reopen", () => win.focus());
+
+  const stopReopen = Application.on("reopen", () => focusMainWindow());
   const stopQuit = Application.on("quit", () => HiclashCore.stopCoreSync());
   cleanup(() => {
     stopReopen();
@@ -101,10 +139,7 @@ function MainApp() {
         {
           label: t("common.menu_settings"),
           shortcut: "mod+,",
-          onSelect: () => {
-            activePage.set("settings");
-            win.focus();
-          },
+          onSelect: () => focusMainWindow("settings"),
         },
         { type: "separator" },
         { role: "hide" },
@@ -145,58 +180,23 @@ function MainApp() {
     });
   });
 
-  const rightInset = () => Math.max(18, win.titleBar().right + 12);
-
   return (
-    <View class="flex-1 flex-row bg-transparent">
-      <Sidebar />
-
-      <View class="relative flex-1 bg-white dark:bg-[#11131A]">
-        {/* Invisible top drag bar with floating Quick Panel button */}
-        <View
-          desktop={{ windowDrag: true }}
-          class="h-11 flex-row items-center justify-end px-4"
-          style={{ paddingRight: rightInset() }}
-        >
-          <Btn
-            label={t("common.quick_panel")}
-            icon="window"
-            variant="ghost"
-            size="sm"
-            onPress={() => openTrayPopover(null)}
-          />
-        </View>
-
-        <View class="flex-1">
-          <If when={activePage() === "overview"}><OverviewPage /></If>
-          <If when={activePage() === "proxies"}><ProxiesPage /></If>
-          <If when={activePage() === "profiles"}><ProfilesPage /></If>
-          <If when={activePage() === "connections"}><ConnectionsPage /></If>
-          <If when={activePage() === "logs"}><LogsPage /></If>
-          <If when={activePage() === "settings"}><SettingsPage /></If>
-        </View>
-
-        {/* Bottom Toast */}
-        <If when={Boolean(toastText())}>
-          <View class="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-1.5 dark:bg-zinc-100">
-            <Text class="text-xs font-semibold text-white dark:text-zinc-900">{toastText() ?? ""}</Text>
-          </View>
-        </If>
-      </View>
-    </View>
+    <Window
+      id="main"
+      title="hiclash"
+      open={mainWindowOpen()}
+      onOpenChange={(e) => {
+        if (!e.open) mainWindowOpen.set(false);
+      }}
+      defaultSize={{ width: 1040, height: 672 }}
+      minSize={{ width: 820, height: 540 }}
+      titleBar={{ style: "hidden", height: 38, controlsOffset: { x: 14, y: 12 } }}
+      backdrop="window"
+      restoreBounds
+    >
+      <MainWindowBody />
+    </Window>
   );
 }
 
-mount(() => (
-  <Window
-    id="main"
-    title="hiclash"
-    defaultSize={{ width: 1040, height: 672 }}
-    minSize={{ width: 820, height: 540 }}
-    titleBar={{ style: "hidden", height: 38, controlsOffset: { x: 14, y: 12 } }}
-    backdrop="window"
-    restoreBounds
-  >
-    <MainApp />
-  </Window>
-));
+mount(() => <AppRoot />);

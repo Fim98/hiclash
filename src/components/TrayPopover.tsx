@@ -10,6 +10,7 @@ import {
   copiedEnv,
   copyProxyEnvCmd,
   formatSpeed,
+  mainWindowOpen,
   packageUpdate,
   popoverGroup,
   popoverRoute,
@@ -38,7 +39,10 @@ export function TrayPopover() {
 
   const openMain = (page?: "overview" | "settings") => {
     if (page) activePage.set(page);
-    Window.get("main")?.focus();
+    mainWindowOpen.set(true);
+    setTimeout(() => {
+      Window.get("main")?.focus();
+    }, 0);
     popupWin.close();
   };
 
