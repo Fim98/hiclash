@@ -1,3 +1,8 @@
+## hiclash v2.0.11
+
+- Removed the redundant Quick Panel button from the main window header strip.
+- Switched to menu-bar-first launch matching original `hiclash`: the app starts silently in the menu bar (`TrayPopover` primary) and opens the main window on demand from the popover or app reopen.
+
 ## hiclash v2.0.10
 
 - Removed the redundant native `NSMenu` from `Tray.set` to match original `hiclash` behavior and avoid macOS Liquid Glass low-contrast menu rendering over dark menu bars/windows; tray interaction now uses the rounded `TrayPopover`.

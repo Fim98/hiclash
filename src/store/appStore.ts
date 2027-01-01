@@ -27,6 +27,7 @@ import {
 
 export const snapshot = signal<CoreSnapshot>(EMPTY_SNAPSHOT);
 export const activePage = signal<PageId>("overview");
+export const mainWindowOpen = signal<boolean>(false);
 export const popoverRoute = signal<PopoverRoute>("home");
 export const popoverGroup = signal<string>("");
 

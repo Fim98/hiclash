@@ -1,7 +1,10 @@
 import { expect, open, test } from "nsh/test";
 
-test("renders main window and navigates across commercial pages", async () => {
-  const app = await open("./App.tsx");
+test("starts in menu bar and navigates main window after reopen", async () => {
+  const app = await open("./App.tsx", { platform: "macos" });
+  expect(app.window("main").state()).toBeNull();
+
+  await app.reopen();
   const initialTexts = app.texts();
   expect(initialTexts).toContain("hiclash");
 
