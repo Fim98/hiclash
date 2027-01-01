@@ -140,6 +140,7 @@ settings:
   traffic_counter: Traffic Counter
 tray:
   stopped_tip: hiclash · Stopped
+  update_pill: Update
   ota_ready: OTA v%{version} Ready
   upgrade: Upgrade →
   core_title: Core

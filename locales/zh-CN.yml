@@ -140,6 +140,7 @@ settings:
   traffic_counter: 流量统计
 tray:
   stopped_tip: hiclash · 已停止
+  update_pill: 更新
   ota_ready: OTA v%{version} 可更新
   upgrade: 立即更新 →
   core_title: 内核信息
