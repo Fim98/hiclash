@@ -103,7 +103,7 @@ function MainApp() {
         { role: "about" },
         { type: "separator" },
         {
-          label: "Settings...",
+          label: t("common.menu_settings"),
           shortcut: "mod+,",
           onSelect: () => {
             activePage.set("settings");
@@ -116,7 +116,7 @@ function MainApp() {
       ],
     },
     {
-      label: "Edit",
+      label: t("common.menu_edit"),
       submenu: [
         { role: "undo" },
         { role: "redo" },
@@ -140,7 +140,7 @@ function MainApp() {
       : trayIconCore;
     const tip = s.running
       ? `hiclash · ${s.listen_addr} · ↑ ${formatSpeed(s.upload_speed)} ↓ ${formatSpeed(s.download_speed)}`
-      : "hiclash · Stopped";
+      : t("tray.stopped_tip");
 
     Tray.set({
       icon,

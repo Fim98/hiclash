@@ -48,25 +48,29 @@ export function SettingsPage() {
           subtitle={`com.fimzen.hiclash · ${getVersionSummary()}`}
           right={
             <Btn
-              label="Open Config Dir"
+              label={t("settings.open_config_dir")}
               onPress={() => void HiclashCore.openConfigDir().catch((e) => notify(String(e)))}
             />
           }
         />
 
-        {/* Dual-Layer Updater Card (OTA .nshpkg/.nshpatch + App Binary zstd diff) */}
+        {/* Dual-Layer Updater Card */}
         <Card class="gap-3 border-[#6C4DFF]/25 bg-[#6C4DFF]/6 dark:border-[#8E75FF]/30 dark:bg-[#8E75FF]/10">
           <View class="flex-row items-center justify-between gap-2">
             <View class="flex-row items-baseline gap-2.5">
-              <Text class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100">Dual-Layer Updater</Text>
-              <Text class="text-[11.5px] font-medium text-[#6C4DFF] dark:text-[#A491FF]">Ed25519 Signed</Text>
+              <Text class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100">
+                {t("settings.updater_title")}
+              </Text>
+              <Text class="text-[11.5px] font-medium text-[#6C4DFF] dark:text-[#A491FF]">
+                {t("settings.updater_signed")}
+              </Text>
             </View>
-            <View class="w-48">
+            <View class="w-52">
               <Segmented
                 items={[
-                  { id: "stable", label: "Stable" },
-                  { id: "beta", label: "Beta" },
-                  { id: "canary", label: "Canary" },
+                  { id: "stable", label: t("settings.channel_stable") },
+                  { id: "beta", label: t("settings.channel_beta") },
+                  { id: "canary", label: t("settings.channel_canary") },
                 ]}
                 value={updateChannel()}
                 onSelect={(ch) => updateChannel.set(ch as "stable" | "beta" | "canary")}
@@ -75,7 +79,7 @@ export function SettingsPage() {
           </View>
 
           <Text class="text-[12px] text-zinc-600 dark:text-zinc-300" style={TABULAR_NUMS}>
-            {updateStatusMsg() || "Automatic binary deltas and UI patch updates."}
+            {updateStatusMsg() || t("settings.updater_idle")}
           </Text>
 
           <If when={updateBusy() && updateProgress() > 0}>
@@ -84,13 +88,13 @@ export function SettingsPage() {
 
           <View class="flex-row flex-wrap gap-2">
             <Btn
-              label={updateBusy() ? "Checking..." : "Check for Updates"}
+              label={updateBusy() ? t("settings.checking") : t("settings.check_updates")}
               disabled={updateBusy()}
               onPress={() => void checkAllUpdates(false)}
             />
             <If when={(Boolean(packageUpdate()) || Boolean(appUpdate())) && !packageReady() && !appUpdateReady()}>
               <Btn
-                label={packageUpdate() ? "Download OTA Patch" : "Download Update"}
+                label={packageUpdate() ? t("settings.download_ota") : t("settings.download_update")}
                 variant="primary"
                 disabled={updateBusy()}
                 onPress={() => void downloadAndPrepareUpdate()}
@@ -98,24 +102,26 @@ export function SettingsPage() {
             </If>
             <If when={packageReady() || appUpdateReady()}>
               <Btn
-                label="Install & Restart"
+                label={t("settings.install_restart")}
                 variant="primary"
                 onPress={() => void applyReadyUpdate(false)}
               />
               <If when={appUpdateReady()}>
-                <Btn label="Install on Quit" onPress={() => void applyReadyUpdate(true)} />
+                <Btn label={t("settings.install_on_quit")} onPress={() => void applyReadyUpdate(true)} />
               </If>
             </If>
           </View>
         </Card>
 
-        {/* System & Preferences (hairline-divided rows, zero nested card cages) */}
+        {/* System & Preferences */}
         <View class="flex-row gap-3.5">
           <Card class="flex-1 gap-1">
-            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">System & Network</Text>
+            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+              {t("settings.system_network")}
+            </Text>
             <SwitchRow
               title={t("common.launch_login")}
-              subtitle="Start automatically when signing in"
+              subtitle={t("settings.launch_login_sub")}
               checked={launchAtLogin()}
               onChange={() => void toggleLaunchAtLogin()}
             />
@@ -125,7 +131,7 @@ export function SettingsPage() {
                   {t("common.mixed_port")}
                 </Text>
                 <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-                  {`Current: ${snapshot().listen_addr}`}
+                  {t("settings.current_addr", { addr: snapshot().listen_addr })}
                 </Text>
               </View>
               <View class="flex-row items-center gap-1.5">
@@ -140,11 +146,11 @@ export function SettingsPage() {
                   size="sm"
                   onPress={() => {
                     const p = Number(currentPort());
-                    if (!Number.isInteger(p) || p < 1 || p > 65535) return notify("Invalid port");
+                    if (!Number.isInteger(p) || p < 1 || p > 65535) return notify(t("toast.invalid_port"));
                     void HiclashCore.setMixedPort(p)
                       .then((addr) => {
                         portDraft.set(null);
-                        notify(`Mixed port -> ${addr}`);
+                        notify(t("toast.port_updated", { addr }));
                         return refreshSnapshot();
                       })
                       .catch((e) => notify(String(e)));
@@ -155,15 +161,19 @@ export function SettingsPage() {
           </Card>
 
           <Card class="flex-1 gap-1">
-            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">Preferences</Text>
+            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+              {t("settings.preferences")}
+            </Text>
             <View class="flex-row items-center justify-between py-2">
-              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Appearance</Text>
-              <View class="w-44">
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("settings.appearance")}
+              </Text>
+              <View class="w-52">
                 <Segmented
                   items={[
-                    { id: "system", label: "Auto" },
-                    { id: "light", label: "Light" },
-                    { id: "dark", label: "Dark" },
+                    { id: "system", label: t("settings.theme_auto") },
+                    { id: "light", label: t("settings.theme_light") },
+                    { id: "dark", label: t("settings.theme_dark") },
                   ]}
                   value={appearancePref()}
                   onSelect={(p) => switchAppearance(p as "system" | "light" | "dark")}
@@ -171,7 +181,9 @@ export function SettingsPage() {
               </View>
             </View>
             <View class="flex-row items-center justify-between border-t border-zinc-900/6 py-2 dark:border-white/7">
-              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Language</Text>
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("settings.language")}
+              </Text>
               <View class="w-36">
                 <Segmented
                   items={[
@@ -184,9 +196,11 @@ export function SettingsPage() {
               </View>
             </View>
             <View class="flex-row items-center justify-between border-t border-zinc-900/6 py-2.5 dark:border-white/7">
-              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Traffic Counter</Text>
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("settings.traffic_counter")}
+              </Text>
               <Btn
-                label="Reset"
+                label={t("common.reset")}
                 size="sm"
                 onPress={() => {
                   HiclashCore.resetTrafficStats();

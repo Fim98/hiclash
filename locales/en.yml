@@ -34,8 +34,142 @@ common:
   refresh: Refresh
   import: Import
   apply: Apply
+  applied: Applied
   restore: Restore Original
   allow_lan: Allow LAN
   launch_login: Launch at Login
   mixed_port: Mixed Port
   traffic: Traffic
+  delete: Delete
+  remove: Remove
+  clear: Clear
+  reset: Reset
+  active: Active
+  activate: Activate
+  manage: Manage
+  probe: Probe
+  switch: Switch
+  all: All
+  none: None
+  default: Default
+  menu_settings: Settings...
+  menu_edit: Edit
+overview:
+  uptime: Uptime %{time}
+  ota_available: OTA v%{version}
+  total_traffic: Total ↑ %{up} · ↓ %{down}
+  download: Download
+  upload: Upload
+  active_connections: Active Connections
+  quick_controls: Quick Controls
+  tun_subtitle: Virtual NIC routing
+  sys_proxy_subtitle: HTTP/SOCKS5 → %{addr}
+  profile_summary: "%{nodes} nodes · %{rules} rules"
+  cdn_not_applied: Not Applied
+  cdn_summary: "%{nodes} CDN nodes · %{expanded} expanded"
+proxies:
+  subtitle: Select active node per group or run concurrent latency checks
+  search_placeholder: Search node...
+  sort_latency: Sorted by Latency
+  sort_default: Default Order
+  empty_running: No matching nodes in this group
+  empty_stopped: Start core to load proxy groups
+profiles:
+  subtitle: Import Clash subscription URLs or ss:// vless:// vmess:// trojan:// hy2:// share links
+  update_all: Update All
+  edit_config: Edit config.yaml
+  name_placeholder: Name (optional)
+  url_placeholder: Paste subscription URL or share links...
+  local_config: Local configuration
+  summary: "%{nodes} nodes · %{rules} rules"
+  custom_nodes: Custom Nodes (%{count})
+  custom_nodes_hint: Injected automatically on launch
+  custom_nodes_empty: No saved custom nodes yet
+cdn:
+  subtitle: Test edge hosts over TLS+SNI to pick the fastest CDN route
+  expand_auto: Expand CDN-Auto
+  probe_action: TLS+SNI Probe
+  add_placeholder: Add preferred host or IP (e.g. icook.hk or 104.16.1.1:443)
+  add_host: Add Host
+  pool_title: Preferred Host Pool
+  applied_label: "Applied: %{host}"
+  none_applied: None applied
+  sni_failed: SNI Failed
+connections:
+  subtitle: Active TCP/UDP sessions through Mihomo
+  search_placeholder: Filter target or rule...
+  close_all: Close All
+  empty: No active connections
+logs:
+  subtitle: Engine & core event logs
+  level_all: All
+  level_info: Info
+  level_warn: Warn
+  level_error: Error
+rules:
+  subtitle: Active routing rules in priority order
+  type_all: All
+  type_geosite: Geosite
+  type_domain: Domain
+  type_geoip: GeoIP
+settings:
+  open_config_dir: Open Config Dir
+  dev_build: Dev Build
+  updater_title: Dual-Layer Updater
+  updater_signed: Ed25519 Signed
+  updater_idle: Automatic binary deltas and UI patch updates.
+  channel_stable: Stable
+  channel_beta: Beta
+  channel_canary: Canary
+  check_updates: Check for Updates
+  checking: Checking...
+  download_ota: Download OTA Patch
+  download_update: Download Update
+  install_restart: Install & Restart
+  install_on_quit: Install on Quit
+  system_network: System & Network
+  launch_login_sub: Start automatically when signing in
+  current_addr: "Current: %{addr}"
+  preferences: Preferences
+  appearance: Appearance
+  theme_auto: Auto
+  theme_light: Light
+  theme_dark: Dark
+  language: Language
+  traffic_counter: Traffic Counter
+tray:
+  stopped_tip: hiclash · Stopped
+  ota_ready: OTA v%{version} Ready
+  upgrade: Upgrade →
+  core_title: Core
+  core_version: Version
+  core_listen: Listen
+  core_connections: Connections
+  node_summary: "%{nodes} nodes · %{updated}"
+toast:
+  core_stopped: Core stopped
+  core_started: Core started on %{addr}
+  tun_enabled: TUN enabled
+  tun_disabled: TUN disabled
+  copied_env: Copied proxy env (%{addr})
+  latency_done: Latency test finished
+  profile_imported: Profile imported
+  profile_switched: Profile switched
+  profile_updated: Profile updated
+  profiles_updated: Updated %{count} subscription(s)
+  config_saved: config.yaml saved & reloaded
+  probe_done: TLS+SNI probe finished
+  cdn_applied: Applied %{host} to %{count} node(s)
+  cdn_expanded: Expanded %{count} CDN-Auto nodes
+  cdn_restored: Restored original config
+  host_added: Host added
+  invalid_port: Invalid port
+  port_updated: Mixed port -> %{addr}
+  enter_url_first: Enter a URL or share link first
+  install_on_quit: Update will install on quit
+  checking_updates: Checking updates...
+  ota_found: OTA package v%{version} (#%{build}) available
+  app_found: App update v%{version} available
+  up_to_date: You are up to date
+  ota_ready_msg: OTA package verified & ready to restart
+  app_ready_msg: App update verified & ready

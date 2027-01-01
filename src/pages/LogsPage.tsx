@@ -14,23 +14,23 @@ export function LogsPage() {
     <View class="flex-1 px-6 pb-5">
       <PageHeader
         title={t("nav.logs")}
-        subtitle="Engine & core event logs"
+        subtitle={t("logs.subtitle")}
         right={
           <View class="flex-row items-center gap-2">
             <View class="w-56">
               <Segmented
                 items={[
-                  { id: "all", label: "All" },
-                  { id: "info", label: "Info" },
-                  { id: "warn", label: "Warn" },
-                  { id: "error", label: "Error" },
+                  { id: "all", label: t("logs.level_all") },
+                  { id: "info", label: t("logs.level_info") },
+                  { id: "warn", label: t("logs.level_warn") },
+                  { id: "error", label: t("logs.level_error") },
                 ]}
                 value={logFilter()}
                 onSelect={(v) => logFilter.set(v as "all" | "info" | "warn" | "error")}
               />
             </View>
             <Btn
-              label="Clear"
+              label={t("common.clear")}
               onPress={() => {
                 HiclashCore.clearLogs();
                 void refreshSnapshot();

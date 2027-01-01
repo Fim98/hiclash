@@ -13,15 +13,15 @@ export function RulesPage() {
     <View class="flex-1 px-6 pb-5">
       <PageHeader
         title={`${t("nav.rules")} (${filtered().length})`}
-        subtitle="Active routing rules in priority order"
+        subtitle={t("rules.subtitle")}
         right={
           <View class="w-80">
             <Segmented
               items={[
-                { id: "all", label: "All" },
-                { id: "GEOSITE", label: "Geosite" },
-                { id: "DOMAIN-SUFFIX", label: "Domain" },
-                { id: "GEOIP", label: "GeoIP" },
+                { id: "all", label: t("rules.type_all") },
+                { id: "GEOSITE", label: t("rules.type_geosite") },
+                { id: "DOMAIN-SUFFIX", label: t("rules.type_domain") },
+                { id: "GEOIP", label: t("rules.type_geoip") },
               ]}
               value={ruleFilter()}
               onSelect={(v) => ruleFilter.set(v)}
