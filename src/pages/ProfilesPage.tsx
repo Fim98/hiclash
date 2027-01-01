@@ -16,7 +16,7 @@ import {
   yamlDraft,
   yamlEditorOpen,
 } from "../store/appStore";
-import { Btn, Card, PageHeader, ProgressBar, SQUIRCLE, TABULAR_NUMS } from "../ui/primitives";
+import { Btn, Card, INPUT_CLS, PageHeader, ProgressBar, SQUIRCLE, TABULAR_NUMS } from "../ui/primitives";
 
 const importText = signal("");
 const importName = signal("");
@@ -45,13 +45,13 @@ export function ProfilesPage() {
             value={importName()}
             onChange={(e) => importName.set(e.value)}
             placeholder={t("profiles.name_placeholder")}
-            class="h-9 w-36 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
+            class={`h-9 w-36 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26] ${INPUT_CLS}`}
           />
           <Input
             value={importText()}
             onChange={(e) => importText.set(e.value)}
             placeholder={t("profiles.url_placeholder")}
-            class="h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
+            class={`h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26] ${INPUT_CLS}`}
           />
           <Btn
             label={t("common.import")}
@@ -81,7 +81,7 @@ export function ProfilesPage() {
               multiline
               value={yamlDraft()}
               onChange={(e) => yamlDraft.set(e.value)}
-              class="h-64 rounded-xl border border-zinc-900/8 bg-white p-3 text-[12px] dark:border-white/8 dark:bg-[#11131A]"
+              class={`h-64 rounded-xl border border-zinc-900/8 bg-white p-3 text-[12px] dark:border-white/8 dark:bg-[#11131A] ${INPUT_CLS}`}
               style={SQUIRCLE}
             />
           </Card>

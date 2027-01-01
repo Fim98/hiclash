@@ -13,6 +13,7 @@ import {
 import {
   Btn,
   DelayPill,
+  INPUT_CLS,
   INTERACTIVE_TRANSITION,
   PageHeader,
   SQUIRCLE,
@@ -47,7 +48,7 @@ export function ProxiesPage() {
               value={nodeSearch()}
               onChange={(e) => nodeSearch.set(e.value)}
               placeholder={t("proxies.search_placeholder")}
-              class="h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
+              class={`h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26] ${INPUT_CLS}`}
             />
             <Btn
               label={nodeSort() === "delay" ? t("proxies.sort_latency") : t("proxies.sort_default")}
@@ -89,7 +90,7 @@ export function ProxiesPage() {
                   >
                     {grp().name}
                   </Text>
-                  <Text class="text-[11.5px] text-zinc-400 dark:text-zinc-500">
+                  <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">
                     {grp().group_type}
                   </Text>
                 </Button>

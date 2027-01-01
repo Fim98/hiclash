@@ -30,7 +30,7 @@ export function Sidebar() {
   return (
     <View
       macos={{ backdrop: { material: "sidebar", blending: "behindWindow", state: "followsWindowActiveState" } }}
-      class="w-52 border-r border-zinc-900/7 bg-[#F4F5FA]/62 dark:border-white/8 dark:bg-[#11131A]/68"
+      class="w-52 border-r border-zinc-900/7 bg-[#F4F5FA]/62 dark:border-white/8 dark:bg-[#11131A]/82"
     >
       {/* Invisible drag zone matching hidden titleBar traffic lights safe area */}
       <View
@@ -113,7 +113,7 @@ export function Sidebar() {
                       class={`text-[11.5px] ${
                         current()
                           ? "font-semibold text-[#6C4DFF] dark:text-[#A491FF]"
-                          : "font-medium text-zinc-400 dark:text-zinc-500"
+                          : "font-medium text-zinc-500 dark:text-zinc-400"
                       }`}
                       style={TABULAR_NUMS}
                     >

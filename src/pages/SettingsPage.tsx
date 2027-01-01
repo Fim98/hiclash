@@ -28,6 +28,7 @@ import {
 import {
   Btn,
   Card,
+  INPUT_CLS,
   PageHeader,
   ProgressBar,
   Segmented,
@@ -138,7 +139,7 @@ export function SettingsPage() {
                 <Input
                   value={currentPort()}
                   onChange={(e) => portDraft.set(e.value)}
-                  class="h-7 w-20 rounded-lg border border-zinc-900/12 bg-white px-2 text-[12px] dark:border-white/12 dark:bg-[#11131A]"
+                  class={`h-7 w-20 rounded-lg border border-zinc-900/12 bg-white px-2 text-[12px] dark:border-white/12 dark:bg-[#11131A] ${INPUT_CLS}`}
                   style={[SQUIRCLE, TABULAR_NUMS]}
                 />
                 <Btn

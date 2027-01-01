@@ -48,7 +48,7 @@ export function TrayPopover() {
   return (
     <View
       macos={{ backdrop: { material: "popover", blending: "behindWindow", state: "active" } }}
-      class="w-[296px] overflow-hidden rounded-[14px] border border-zinc-900/12 bg-white/62 dark:border-white/14 dark:bg-[#181B25]/72"
+      class="w-[296px] overflow-hidden rounded-[14px] border border-zinc-900/12 bg-white/62 dark:border-white/14 dark:bg-[#141720]/84"
       style={SQUIRCLE}
     >
       <If when={popoverRoute() === "home"}>
@@ -382,19 +382,19 @@ export function TrayPopover() {
           </View>
           <View class="gap-2.5 p-3.5">
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">{t("tray.core_version")}</Text>
+              <Text class="text-[12px] text-zinc-500 dark:text-zinc-400">{t("tray.core_version")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {snapshot().core_version}
               </Text>
             </View>
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">{t("tray.core_listen")}</Text>
+              <Text class="text-[12px] text-zinc-500 dark:text-zinc-400">{t("tray.core_listen")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {snapshot().listen_addr}
               </Text>
             </View>
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">{t("tray.core_connections")}</Text>
+              <Text class="text-[12px] text-zinc-500 dark:text-zinc-400">{t("tray.core_connections")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {String(snapshot().active_connections)}
               </Text>
