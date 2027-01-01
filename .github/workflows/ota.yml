@@ -38,12 +38,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist previous
-          PKG="dist/$(jq -r .id nsh.json)-$(jq -r .build nsh.json).nshpkg"
+          CUR_BUILD=$(jq -r .build nsh.json)
+          PKG="dist/$(jq -r .id nsh.json)-${CUR_BUILD}.nshpkg"
+          TAG="${GITHUB_REF_NAME:-ota-b${CUR_BUILD}}"
           nsh publish --key "$RUNNER_TEMP/keys/release.secret" --cert "$RUNNER_TEMP/keys/release.cert" -o "$PKG"
-          gh release download --repo "${{ github.repository }}" -p '*.nshpkg' -D previous || true
+          PREV_TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 20 --json tagName --jq "[.[] | select(.tagName != \"$TAG\")][0].tagName // empty")
+          if [ -n "$PREV_TAG" ]; then
+            gh release download "$PREV_TAG" --repo "${{ github.repository }}" -p '*.nshpkg' -D previous || true
+          fi
           PREV_ARGS=()
-          for f in previous/*.nshpkg; do [ -e "$f" ] && PREV_ARGS+=(--previous-package "$f"); done
-          TAG="${GITHUB_REF_NAME:-ota-b$(jq -r .build nsh.json)}"
+          for f in previous/*.nshpkg; do
+            if [ -e "$f" ]; then
+              PREV_BUILD=$(basename "$f" | sed -E 's/.*-([0-9]+)\.nshpkg$/\1/')
+              if [ -n "$PREV_BUILD" ] && [ "$PREV_BUILD" -lt "$CUR_BUILD" ] 2>/dev/null; then
+                PREV_ARGS+=(--previous-package "$f")
+              fi
+            fi
+          done
           nsh update-manifest --package "$PKG" "${PREV_ARGS[@]}" \
             --notes CHANGES.md \
             --key "$RUNNER_TEMP/keys/update.secret" \
@@ -55,6 +66,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-ota-b$(jq -r .build nsh.json)}"
-          gh release create "$TAG" dist/*.nshpkg dist/*.nshpatch dist/latest.json dist/latest.json.sig \
-            --title "hiclash OTA $TAG" \
-            --notes-file CHANGES.md
+          shopt -s nullglob
+          FILES=(dist/*.nshpkg dist/*.nshpatch dist/latest.json dist/latest.json.sig)
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" \
+              --title "hiclash OTA $TAG" \
+              --notes-file CHANGES.md
+          fi

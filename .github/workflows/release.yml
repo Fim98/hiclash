@@ -17,6 +17,10 @@ jobs:
         with:
           version: "0.12.0"
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "ext/hiclash-native -> target"
+
       - name: Prepare Mihomo & Helper Sidecars
         run: ./scripts/prepare_sidecars.sh --arch arm64
 
@@ -56,12 +60,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-v$(jq -r .version nsh.json)}"
-          gh release download --repo "${{ github.repository }}" -p '*.tar.gz' -p '*.nshpkg' -D previous || true
-          PREV_ARGS=()
-          for f in previous/*.tar.gz; do [ -e "$f" ] && PREV_ARGS+=(--previous "$f"); done
-          for f in previous/*.nshpkg; do [ -e "$f" ] && PREV_ARGS+=(--previous-package "$f"); done
+          CUR_VER=$(jq -r .version nsh.json)
+          CUR_BUILD=$(jq -r .build nsh.json)
+          ARCHIVE=$(ls dist/*.tar.gz | head -n 1)
           PKG=$(ls dist/*.nshpkg | head -n 1)
-          nsh update-manifest dist/*.tar.gz --package "$PKG" "${PREV_ARGS[@]}" \
+          PREV_TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 20 --json tagName,isLatest --jq "[.[] | select(.tagName != \"$TAG\")][0].tagName // empty")
+          if [ -n "$PREV_TAG" ]; then
+            echo "Downloading previous release assets from $PREV_TAG"
+            gh release download "$PREV_TAG" --repo "${{ github.repository }}" -p '*.tar.gz' -p '*.nshpkg' -D previous || true
+          fi
+          PREV_ARGS=()
+          for f in previous/*.tar.gz; do
+            if [ -e "$f" ]; then
+              PREV_VER=$(basename "$f" | sed -E 's/^hiclash-([0-9.]+)-.*/\1/')
+              if [ "$PREV_VER" != "$CUR_VER" ] && [ "$(printf '%s\n%s\n' "$PREV_VER" "$CUR_VER" | sort -V | head -n 1)" = "$PREV_VER" ]; then
+                PREV_ARGS+=(--previous "$f")
+              fi
+            fi
+          done
+          for f in previous/*.nshpkg; do
+            if [ -e "$f" ]; then
+              PREV_BUILD=$(basename "$f" | sed -E 's/.*-([0-9]+)\.nshpkg$/\1/')
+              if [ -n "$PREV_BUILD" ] && [ "$PREV_BUILD" -lt "$CUR_BUILD" ] 2>/dev/null; then
+                PREV_ARGS+=(--previous-package "$f")
+              fi
+            fi
+          done
+          nsh update-manifest "$ARCHIVE" --package "$PKG" "${PREV_ARGS[@]}" \
             --notes CHANGES.md \
             --key "$RUNNER_TEMP/keys/update.secret" \
             --base-url "https://github.com/${{ github.repository }}/releases/download/${TAG}" \
@@ -73,7 +98,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME:-v$(jq -r .version nsh.json)}"
-          gh release create "$TAG" dist/*.dmg dist/*.tar.gz dist/*.nshpkg dist/*.nshpatch dist/*.patch dist/latest.json dist/latest.json.sig dist/checksums.sha256 \
-            --title "hiclash $TAG" \
-            --notes-file CHANGES.md \
-            --clobber || true
+          shopt -s nullglob
+          FILES=(dist/*.dmg dist/*.tar.gz dist/*.nshpkg dist/*.nshpatch dist/*.patch dist/latest.json dist/latest.json.sig dist/checksums.sha256)
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "${FILES[@]}" --repo "${{ github.repository }}" \
+              --title "hiclash $TAG" \
+              --notes-file CHANGES.md
+          fi
