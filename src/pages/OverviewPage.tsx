@@ -18,7 +18,16 @@ import {
   toggleSystemProxy,
   toggleTunMode,
 } from "../store/appStore";
-import { Btn, Card, Pill, ProgressBar, Segmented, SwitchRow } from "../ui/primitives";
+import {
+  Btn,
+  Card,
+  IconBtn,
+  ProgressBar,
+  Segmented,
+  SQUIRCLE,
+  SwitchRow,
+  TABULAR_NUMS,
+} from "../ui/primitives";
 
 export function OverviewPage() {
   const quotaPct = () => {
@@ -28,39 +37,61 @@ export function OverviewPage() {
     return Math.min(100, Math.round((used / p.total_quota) * 100));
   };
 
+  const modeLabel = () => {
+    const m = snapshot().mode;
+    return m === "global" ? t("mode.global") : m === "direct" ? t("mode.direct") : t("mode.rule");
+  };
+
   return (
     <Scroll class="flex-1">
       <View class="gap-3.5 px-6 pb-6">
         {/* Hero Status Card */}
-        <View class="flex-row items-center justify-between gap-4 rounded-2xl border border-zinc-900/10 bg-zinc-100/90 p-4 dark:border-white/10 dark:bg-[#1B1E28]">
+        <Card class="flex-row items-center justify-between gap-4">
           <View class="flex-1 flex-row items-center gap-3.5">
             <Image
               src={brandIcon}
-              class="h-12 w-12 rounded-2xl"
-              style={{ opacity: snapshot().running ? 1 : 0.6 }}
+              class="h-12 w-12 rounded-[14px]"
+              style={[SQUIRCLE, { opacity: snapshot().running ? 1 : 0.55 }]}
             />
             <View class="flex-1 gap-1">
               <View class="flex-row items-center gap-2">
-                <Text class="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                <View
+                  class={`h-2 w-2 rounded-full ${
+                    !snapshot().running
+                      ? "bg-zinc-400"
+                      : snapshot().tun_enabled
+                      ? "bg-[#6C4DFF]"
+                      : "bg-emerald-500"
+                  }`}
+                />
+                <Text
+                  class="text-[16px] font-bold text-zinc-900 dark:text-zinc-100"
+                  style={{ letterSpacing: -0.35 }}
+                >
                   {snapshot().running ? t("status.running") : t("status.stopped")}
                 </Text>
-                <Pill
-                  label={snapshot().tun_enabled ? "TUN" : snapshot().mode.toUpperCase()}
-                  tone={snapshot().running ? (snapshot().tun_enabled ? "accent" : "green") : "neutral"}
-                />
+                <Text class="text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                  {snapshot().tun_enabled ? `· ${t("status.tun")}` : `· ${modeLabel()}`}
+                </Text>
                 <If when={Boolean(packageUpdate())}>
-                  <Pill label={`OTA v${packageUpdate()?.version ?? ""}`} tone="accent" />
+                  <Text
+                    class="text-[12px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]"
+                    style={TABULAR_NUMS}
+                  >
+                    {`· OTA v${packageUpdate()?.version ?? ""}`}
+                  </Text>
                 </If>
               </View>
-              <Text class="text-xs text-zinc-500 dark:text-zinc-400">
+              <Text class="text-[12px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
                 {`${snapshot().listen_addr} · Uptime ${formatUptime(snapshot().uptime_secs)} · ${snapshot().groups[0]?.now ?? "DIRECT"}`}
               </Text>
             </View>
           </View>
           <View class="flex-row items-center gap-2">
-            <Btn
-              label={t("common.copy_env")}
+            <IconBtn
               icon={copiedEnv() ? "check" : "copy"}
+              active={copiedEnv()}
+              accessibilityLabel={t("common.copy_env")}
               onPress={() => void copyProxyEnvCmd()}
             />
             <Btn
@@ -70,47 +101,62 @@ export function OverviewPage() {
               onPress={() => void toggleCoreRunning()}
             />
           </View>
-        </View>
+        </Card>
 
         <If when={Boolean(snapshot().last_error)}>
-          <View class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
-            <Text class="text-xs font-medium text-amber-600 dark:text-amber-300">
+          <View
+            class="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5"
+            style={SQUIRCLE}
+          >
+            <Text class="text-[12px] font-medium text-amber-700 dark:text-amber-300">
               {snapshot().last_error ?? ""}
             </Text>
           </View>
         </If>
 
         {/* Traffic + Quick Controls */}
-        <View class="flex-row gap-3">
-          <Card class="flex-1 gap-3">
+        <View class="flex-row gap-3.5">
+          <Card class="flex-1 justify-between gap-4">
             <View class="flex-row items-center justify-between">
-              <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">{t("common.traffic")}</Text>
-              <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("common.traffic")}
+              </Text>
+              <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
                 {`Total ↑ ${formatBytes(snapshot().upload_total)} · ↓ ${formatBytes(snapshot().download_total)}`}
               </Text>
             </View>
-            <View class="flex-row gap-4 pt-1">
-              <View class="flex-1 gap-1 rounded-xl bg-white p-3 dark:bg-[#14161D]">
-                <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">Download</Text>
-                <Text class="text-lg font-bold text-[#6C4DFF] dark:text-[#A491FF]">
+
+            <View class="flex-row items-center py-1">
+              <View class="flex-1 gap-1 pr-4">
+                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Download</Text>
+                <Text
+                  class="text-[20px] font-bold text-[#6C4DFF] dark:text-[#A491FF]"
+                  style={[TABULAR_NUMS, { letterSpacing: -0.4 }]}
+                >
                   {formatSpeed(snapshot().download_speed)}
                 </Text>
               </View>
-              <View class="flex-1 gap-1 rounded-xl bg-white p-3 dark:bg-[#14161D]">
-                <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">Upload</Text>
-                <Text class="text-lg font-bold text-emerald-500">
+              <View class="flex-1 gap-1 border-l border-zinc-900/7 pl-4 dark:border-white/8">
+                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Upload</Text>
+                <Text
+                  class="text-[20px] font-bold text-emerald-600 dark:text-emerald-400"
+                  style={[TABULAR_NUMS, { letterSpacing: -0.4 }]}
+                >
                   {formatSpeed(snapshot().upload_speed)}
                 </Text>
               </View>
             </View>
-            <View class="flex-row items-center justify-between pt-1">
-              <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">Active Connections</Text>
-              <Pill label={String(snapshot().active_connections)} tone="neutral" />
+
+            <View class="flex-row items-center justify-between border-t border-zinc-900/6 pt-2.5 dark:border-white/7">
+              <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Active Connections</Text>
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
+                {String(snapshot().active_connections)}
+              </Text>
             </View>
           </Card>
 
-          <Card class="flex-1 gap-2.5">
-            <View class="flex-row items-center justify-between">
+          <Card class="flex-1 gap-2">
+            <View class="mb-0.5 flex-row items-center justify-between">
               <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">Quick Controls</Text>
               <View class="w-40">
                 <Segmented
@@ -132,12 +178,14 @@ export function OverviewPage() {
               onChange={() => void toggleSystemProxy()}
             />
             <SwitchRow
+              divider
               title={t("status.tun")}
               subtitle={snapshot().tun_device ?? "Virtual NIC routing"}
               checked={snapshot().tun_enabled}
               onChange={() => void toggleTunMode()}
             />
             <SwitchRow
+              divider
               title={t("common.allow_lan")}
               checked={snapshot().allow_lan}
               onChange={() => void toggleAllowLan()}
@@ -146,49 +194,64 @@ export function OverviewPage() {
         </View>
 
         {/* Bottom 3 Summary Cards */}
-        <View class="flex-row gap-3">
+        <View class="flex-row gap-3.5">
           <Card class="flex-1 gap-2">
             <View class="flex-row items-center justify-between">
-              <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.profiles")}</Text>
-              <Btn label="Manage" size="sm" onPress={() => activePage.set("profiles")} />
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("nav.profiles")}
+              </Text>
+              <Btn label="Manage" variant="ghost" size="sm" onPress={() => activePage.set("profiles")} />
             </View>
-            <Text class="text-sm font-bold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+            <Text
+              class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
+              style={{ numberOfLines: 1, letterSpacing: -0.2 }}
+            >
               {activeProfile()?.name ?? "Default"}
             </Text>
-            <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
               {`${activeProfile()?.node_count ?? 0} nodes · ${activeProfile()?.rule_count ?? 0} rules`}
             </Text>
-            <ProgressBar percent={quotaPct()} />
+            <ProgressBar percent={quotaPct()} class="mt-0.5" />
           </Card>
 
           <Card class="flex-1 gap-2">
             <View class="flex-row items-center justify-between">
-              <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
-              <Btn label="Probe" size="sm" onPress={() => activePage.set("cdn")} />
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
+              <Btn label="Probe" variant="ghost" size="sm" onPress={() => activePage.set("cdn")} />
             </View>
-            <Text class="text-sm font-bold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+            <Text
+              class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
+              style={[TABULAR_NUMS, { numberOfLines: 1, letterSpacing: -0.2 }]}
+            >
               {cdnState().applied_host ?? "Not Applied"}
             </Text>
-            <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
-              {`${cdnState().eligible_nodes.length} eligible CDN nodes · ${cdnState().expanded_count} expanded`}
+            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
+              {`${cdnState().eligible_nodes.length} CDN nodes · ${cdnState().expanded_count} expanded`}
             </Text>
           </Card>
 
           <Card class="flex-1 gap-2">
             <View class="flex-row items-center justify-between">
-              <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.proxies")}</Text>
-              <Btn label="Switch" size="sm" onPress={() => activePage.set("proxies")} />
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                {t("nav.proxies")}
+              </Text>
+              <Btn label="Switch" variant="ghost" size="sm" onPress={() => activePage.set("proxies")} />
             </View>
-            <Each of={snapshot().groups.slice(0, 3)} key={(g) => g.name}>
-              {(grp) => (
-                <View class="flex-row items-center justify-between">
-                  <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{grp().name}</Text>
-                  <Text class="max-w-28 text-[11.5px] font-semibold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
-                    {grp().now}
-                  </Text>
-                </View>
-              )}
-            </Each>
+            <View class="gap-1.5">
+              <Each of={snapshot().groups.slice(0, 3)} key={(g) => g.name}>
+                {(grp) => (
+                  <View class="flex-row items-center justify-between">
+                    <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{grp().name}</Text>
+                    <Text
+                      class="max-w-28 text-[11.5px] font-semibold text-zinc-900 dark:text-zinc-100"
+                      style={{ numberOfLines: 1 }}
+                    >
+                      {grp().now}
+                    </Text>
+                  </View>
+                )}
+              </Each>
+            </View>
           </Card>
         </View>
       </View>
