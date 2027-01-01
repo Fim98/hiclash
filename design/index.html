@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>hiclash · com.fimzen.hiclash — NSH 商业版 UI 设计原型</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("hiclash-design-theme");
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta && (saved === "light" || saved === "dark")) {
+          meta.content = saved;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/png" href="./assets/icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="studio-backdrop">
+  <!-- Top Design Review Studio Bar -->
+  <header class="studio-header">
+    <div class="studio-brand">
+      <img src="./assets/icon.png" alt="hiclash" class="studio-brand-icon">
+      <div class="studio-brand-text">
+        <span class="studio-brand-title">hiclash Design Studio</span>
+        <span class="studio-brand-sub">com.fimzen.hiclash · NSH 0.12.0 Prototype</span>
+      </div>
+    </div>
+
+    <div class="seg-control" role="tablist" aria-label="设计画布切换">
+      <button type="button" class="seg-btn" role="tab" data-canvas="desktop" aria-selected="true" id="tab-desktop">桌面联动</button>
+      <button type="button" class="seg-btn" role="tab" data-canvas="popover" aria-selected="false" id="tab-popover">快捷面板</button>
+      <button type="button" class="seg-btn" role="tab" data-canvas="mobile" aria-selected="false" id="tab-mobile">移动端设计</button>
+      <button type="button" class="seg-btn" role="tab" data-canvas="tokens" aria-selected="false" id="tab-tokens">设计规范</button>
+    </div>
+
+    <div class="studio-controls">
+      <div class="seg-control os-switch-wrap" id="os-switch-wrap" role="group" aria-label="桌面系统壳切换">
+        <button type="button" class="seg-btn" data-os-btn="macos" aria-pressed="true">macOS</button>
+        <button type="button" class="seg-btn" data-os-btn="windows" aria-pressed="false">Windows</button>
+        <button type="button" class="seg-btn" data-os-btn="linux" aria-pressed="false">Linux</button>
+      </div>
+
+      <div class="seg-control" role="group" aria-label="外观模式">
+        <button type="button" class="seg-btn" data-theme-btn="system" aria-pressed="true" id="theme-system">跟随系统</button>
+        <button type="button" class="seg-btn" data-theme-btn="light" aria-pressed="false" id="theme-light">浅色</button>
+        <button type="button" class="seg-btn" data-theme-btn="dark" aria-pressed="false" id="theme-dark">深色</button>
+      </div>
+
+      <div class="seg-control" role="group" aria-label="语言">
+        <button type="button" class="seg-btn" data-lang-btn="zh" aria-pressed="true">中文</button>
+        <button type="button" class="seg-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-stage">
+    <!-- Canvas 1: Desktop Main Window + Tray Popover -->
+    <section class="view-panel" id="panel-desktop" role="tabpanel" aria-labelledby="tab-desktop">
+      <div class="desktop-env" id="desktop-env" data-os="macos">
+        <!-- macOS / Linux Top Bar -->
+        <div class="os-menubar">
+          <div class="os-menubar-left">
+            <strong class="macos-only"></strong>
+            <strong class="macos-only">hiclash</strong>
+            <span class="macos-only text-muted">文件</span>
+            <span class="macos-only text-muted">代理</span>
+            <span class="macos-only text-muted">窗口</span>
+            <span class="linux-only fw-600">Activities</span>
+          </div>
+          <div class="linux-only fw-600 tabular" id="linux-clock">09:00</div>
+          <div class="os-menubar-right">
+            <button type="button" class="tray-trigger" id="tray-trigger-top" aria-expanded="true" title="点击切换菜单栏快捷面板">
+              <img src="./assets/tray-icon@2x.png" alt="tray" id="tray-img-top">
+              <span class="mono" id="tray-speed-top">↓ 1.8 MB/s</span>
+            </button>
+            <span class="tabular" id="macos-clock">周五 09:00</span>
+          </div>
+        </div>
+
+        <!-- Workspace -->
+        <div class="desktop-workspace">
+          <!-- Main App Window (Unified Hidden Titlebar + Invisible Drag Zone) -->
+          <div class="app-window" id="main-window">
+            <div class="window-drag-strip" data-window-drag title="按住此处拖动窗口（双击归位）"></div>
+
+            <div class="win-overlay-macos" aria-hidden="true">
+              <div class="macos-lights">
+                <span class="light-dot close"></span>
+                <span class="light-dot min"></span>
+                <span class="light-dot max"></span>
+              </div>
+            </div>
+
+            <div class="win-overlay-right">
+              <button type="button" class="btn btn-sm win-quick-btn" id="btn-toggle-popover-win">快捷面板</button>
+              <div class="win-controls" aria-hidden="true">
+                <span class="win-ctrl-btn">—</span>
+                <span class="win-ctrl-btn">□</span>
+                <span class="win-ctrl-btn is-close">✕</span>
+              </div>
+              <div class="linux-controls" aria-hidden="true">
+                <span class="linux-ctrl-btn">—</span>
+                <span class="linux-ctrl-btn">□</span>
+                <span class="linux-ctrl-btn">✕</span>
+              </div>
+            </div>
+
+            <div class="window-body">
+              <aside class="app-sidebar scroller" id="desktop-sidebar"></aside>
+              <section class="app-content scroller" id="desktop-content" tabindex="0"></section>
+            </div>
+          </div>
+
+          <!-- Anchored Interactive Tray Popover -->
+          <div class="desktop-popover-anchor" id="desktop-popover-anchor">
+            <div class="popover-card" id="live-tray-popover"></div>
+          </div>
+        </div>
+
+        <!-- Windows 11 Bottom Taskbar -->
+        <div class="os-taskbar">
+          <div class="text-xs text-muted">Windows 11 · Mica Shell</div>
+          <div class="taskbar-center">
+            <div class="taskbar-app"><img src="./assets/icon.png" alt="hiclash"></div>
+          </div>
+          <div class="row">
+            <button type="button" class="tray-trigger" id="tray-trigger-bottom" aria-expanded="true">
+              <img src="./assets/tray-icon@2x.png" alt="tray" id="tray-img-bottom">
+              <span class="mono" id="tray-speed-bottom">↓ 1.8 MB/s</span>
+            </button>
+            <span class="text-xs tabular text-muted">09:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Canvas 2: Focused Tray Popover All Sub-Routes -->
+    <section class="view-panel" id="panel-popover" role="tabpanel" aria-labelledby="tab-popover" hidden>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="pop-gallery-title">菜单栏快捷面板 · 全子路由设计稿</h1>
+          <p class="page-desc" id="pop-gallery-desc">304pt 轻量悬浮面板，与桌面主窗口共享同一套 NSH signal 状态；首卡片支持直接点击交互下钻。</p>
+        </div>
+      </div>
+      <div class="popover-gallery-grid" id="popover-gallery"></div>
+    </section>
+
+    <!-- Canvas 3: Mobile Design Specs (iOS + Android) -->
+    <section class="view-panel" id="panel-mobile" role="tabpanel" aria-labelledby="tab-mobile" hidden>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="mob-title">移动端设计稿（二期规划 · iOS & Android）</h1>
+          <p class="page-desc" id="mob-desc">与桌面端共享同一套视觉 Token、图标语言与实时状态，点击连接球或切换 Tab 可直接体验交互。</p>
+        </div>
+      </div>
+      <div class="mobile-showcase" id="mobile-showcase"></div>
+    </section>
+
+    <!-- Canvas 4: Design System & NSH Tokens -->
+    <section class="view-panel" id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens" hidden>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title" id="ds-title">hiclash 商业设计规范 & NSH Tailwind 4 映射</h1>
+          <p class="page-desc" id="ds-desc">com.fimzen.hiclash 统一语义色板、四态托盘图标、字体标尺、交互组件及 nsh.json 主题映射。</p>
+        </div>
+      </div>
+      <div id="design-system-root"></div>
+    </section>
+  </main>
+
+  <!-- YAML Editor Modal -->
+  <div class="modal-backdrop" id="yaml-modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="yaml-modal-title">
+      <div class="modal-head">
+        <span id="yaml-modal-title">编辑配置文件 · config.yaml</span>
+        <button type="button" class="btn btn-sm" id="yaml-modal-close">关闭</button>
+      </div>
+      <textarea class="modal-textarea scroller" id="yaml-editor-area" spellcheck="false"></textarea>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="yaml-modal-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="yaml-modal-save">保存并热重载</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

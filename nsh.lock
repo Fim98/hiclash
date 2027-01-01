@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "hiclash-native",
+      "version": "0.1.0",
+      "path": "ext/hiclash-native",
+      "module": "hiclash-native"
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+import { Scroll, signal, Text, View } from "nsh";
+import { Input } from "nsh/base";
+import { t } from "nsh/i18n";
+import { HiclashCore } from "hiclash-native";
+import {
+  activateProfile,
+  customNodes,
+  importProfileInput,
+  notify,
+  refreshAllProfiles,
+  refreshAuxData,
+  refreshProfile,
+  refreshSnapshot,
+  saveConfigYaml,
+  snapshot,
+  yamlDraft,
+  yamlEditorOpen,
+} from "../store/appStore";
+import { Btn, Card, PageHeader, Pill, ProgressBar } from "../ui/primitives";
+
+const importText = signal("");
+const importName = signal("");
+
+export function ProfilesPage() {
+  return (
+    <Scroll class="flex-1">
+      <View class="gap-3.5 px-6 pb-6">
+        <PageHeader
+          title={t("nav.profiles")}
+          subtitle="Import Clash subscription URLs or ss:// vless:// vmess:// trojan:// hy2:// share links"
+          right={
+            <View class="flex-row gap-2">
+              <Btn label="Update All" onPress={() => void refreshAllProfiles()} />
+              <Btn
+                label={yamlEditorOpen() ? t("common.close") : "Edit config.yaml"}
+                onPress={() => yamlEditorOpen.set(!yamlEditorOpen())}
+              />
+            </View>
+          }
+        />
+
+        {/* Import Bar */}
+        <View class="flex-row gap-2">
+          <Input
+            value={importName()}
+            onChange={(e) => importName.set(e.value)}
+            placeholder="Name (optional)"
+            class="h-9 w-36 rounded-lg border border-zinc-900/12 bg-white px-2.5 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+          />
+          <Input
+            value={importText()}
+            onChange={(e) => importText.set(e.value)}
+            placeholder="Paste subscription URL or share links..."
+            class="h-9 flex-1 rounded-lg border border-zinc-900/12 bg-white px-2.5 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+          />
+          <Btn
+            label={t("common.import")}
+            variant="primary"
+            onPress={() => {
+              const raw = importText().trim();
+              if (!raw) return notify("Enter a URL or share link first");
+              void importProfileInput(importName().trim(), raw).then(() => {
+                importText.set("");
+                importName.set("");
+              });
+            }}
+          />
+        </View>
+
+        {/* Inline YAML Editor */}
+        <If when={yamlEditorOpen()}>
+          <Card class="gap-2.5">
+            <View class="flex-row items-center justify-between">
+              <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">config.yaml</Text>
+              <View class="flex-row gap-2">
+                <Btn label={t("common.cancel")} size="sm" onPress={() => yamlEditorOpen.set(false)} />
+                <Btn label={t("common.save")} size="sm" variant="primary" onPress={() => void saveConfigYaml(yamlDraft())} />
+              </View>
+            </View>
+            <Input
+              multiline
+              value={yamlDraft()}
+              onChange={(e) => yamlDraft.set(e.value)}
+              class="h-64 rounded-xl border border-zinc-900/10 bg-white p-3 text-xs dark:border-white/10 dark:bg-[#14161D]"
+            />
+          </Card>
+        </If>
+
+        {/* Profile Cards */}
+        <View class="flex-row flex-wrap gap-3">
+          <Each of={snapshot().profiles} key={(p) => p.id}>
+            {(prof) => {
+              const active = () => prof().id === snapshot().active_profile_id;
+              const pct = () => {
+                const tot = prof().total_quota ?? 0;
+                if (tot <= 0) return 0;
+                return Math.min(100, Math.round((((prof().upload_used ?? 0) + (prof().download_used ?? 0)) / tot) * 100));
+              };
+              return (
+                <Card
+                  class={`w-72 gap-2.5 ${active() ? "border-[#6C4DFF] bg-[#6C4DFF]/8" : ""}`}
+                >
+                  <View class="flex-row items-center justify-between gap-2">
+                    <Text class="flex-1 text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+                      {prof().name}
+                    </Text>
+                    <If
+                      when={active()}
+                      else={<Btn label="Activate" size="sm" onPress={() => void activateProfile(prof().id)} />}
+                    >
+                      <Pill label="Active" tone="accent" />
+                    </If>
+                  </View>
+                  <Text class="text-[11px] text-zinc-500 dark:text-zinc-400" style={{ numberOfLines: 1 }}>
+                    {prof().url ?? "Local configuration"}
+                  </Text>
+                  <ProgressBar percent={pct()} />
+                  <View class="flex-row items-center justify-between">
+                    <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {`${prof().node_count} nodes · ${prof().rule_count} rules`}
+                    </Text>
+                    <View class="flex-row items-center gap-1.5">
+                      <If when={Boolean(prof().url)}>
+                        <Btn
+                          label={t("common.refresh")}
+                          size="sm"
+                          onPress={() => void refreshProfile(prof().id)}
+                        />
+                      </If>
+                      <If when={!active() && snapshot().profiles.length > 1}>
+                        <Btn
+                          label="Delete"
+                          size="sm"
+                          variant="danger"
+                          onPress={() => {
+                            void HiclashCore.deleteProfile(prof().id)
+                              .then(() => Promise.all([refreshSnapshot(), refreshAuxData()]))
+                              .catch((e) => notify(String(e)));
+                          }}
+                        />
+                      </If>
+                    </View>
+                  </View>
+                </Card>
+              );
+            }}
+          </Each>
+        </View>
+
+        {/* Custom Direct Nodes */}
+        <Card class="gap-2">
+          <View class="flex-row items-center justify-between">
+            <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              {`Custom Nodes (${customNodes().length})`}
+            </Text>
+            <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">Injected automatically on launch</Text>
+          </View>
+          <If
+            when={customNodes().length > 0}
+            else={<Text class="py-2 text-xs text-zinc-500 dark:text-zinc-400">No saved custom nodes yet</Text>}
+          >
+            <View class="gap-1.5">
+              <Each of={customNodes()} key={(n) => n.id}>
+                {(node) => (
+                  <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2 dark:border-white/8 dark:bg-[#14161D]">
+                    <View class="gap-0.5">
+                      <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{node().name}</Text>
+                      <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {`${node().kind.toUpperCase()} · ${node().server}:${node().port}`}
+                      </Text>
+                    </View>
+                    <Btn
+                      label="Remove"
+                      size="sm"
+                      variant="danger"
+                      onPress={() => {
+                        void HiclashCore.deleteCustomNode(node().id).then(() => refreshAuxData());
+                      }}
+                    />
+                  </View>
+                )}
+              </Each>
+            </View>
+          </If>
+        </Card>
+      </View>
+    </Scroll>
+  );
+}

@@ -1,0 +1,47 @@
+{
+  "name": "hiclash",
+  "id": "com.fimzen.hiclash",
+  "version": "2.0.0",
+  "build": 1,
+  "icon": {
+    "macos": "assets/icon-macos.png",
+    "windows": "assets/icon.png",
+    "linux": "assets/icon.png"
+  },
+  "singleInstance": true,
+  "dataDir": "${homeDir}/.config/hiclash",
+  "locales": ["en", "zh-CN"],
+  "window": {
+    "title": "hiclash",
+    "defaultSize": { "width": 1040, "height": 672 },
+    "minSize": { "width": 820, "height": 540 },
+    "titleBar": {
+      "style": "hidden",
+      "height": 38,
+      "controlsOffset": { "x": 14, "y": 12 }
+    }
+  },
+  "application": {
+    "quitMode": "explicit"
+  },
+  "macos": {
+    "activationPolicy": "accessory",
+    "assets": ["assets/bin/macos"]
+  },
+  "updater": {
+    "github": "Fim98/hiclash-nsh",
+    "publicKey": "qFHbfcPL7pb6rb7jXCg443XsBVI6NNrcoNIZz6kR0wc=",
+    "channels": {
+      "beta": "https://github.com/Fim98/hiclash-nsh/releases/latest/download/beta-latest.json",
+      "canary": "https://github.com/Fim98/hiclash-nsh/releases/latest/download/canary-latest.json"
+    },
+    "packages": {
+      "roots": ["7ri8A2P5km02qNZEggN+29bON5tiF4dROmKlimmEATg="]
+    }
+  },
+  "dependencies": {
+    "hiclash-native": {
+      "path": "ext/hiclash-native"
+    }
+  }
+}

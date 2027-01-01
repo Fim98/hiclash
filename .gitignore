@@ -1,0 +1,7 @@
+.nsh/
+target/
+dist/
+assets/bin/
+keys/
+.DS_Store
+node_modules/
