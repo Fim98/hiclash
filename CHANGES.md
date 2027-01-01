@@ -1,3 +1,9 @@
+## hiclash v2.0.4
+
+- Fixed macOS `set_system_proxy` to detect the primary active network service (`route -n get default`), explicitly enable `-setwebproxystate` / `-setsecurewebproxystate` / `-setsocksfirewallproxystate on`, and verify applied proxy state.
+- Added external TUN conflict detection (`detect_external_tun_route`) so users get an actionable warning if another VPN/Clash Verge TUN interface is intercepting traffic.
+- Added synchronous shutdown cleanup (`stopCoreSync`) on app quit and brief port-reclaim polling in `pick_available_port`.
+
 ## hiclash v2.0.3
 
 - Refined UI architecture and visual craft using native macOS sidebar vibrancy, continuous squircle curves, hairline-divided row groups (eliminating nested card cages), tabular numerals (`tabular-nums`), and calibrated `160ms` ease-out transitions.

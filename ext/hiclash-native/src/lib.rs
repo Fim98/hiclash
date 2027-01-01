@@ -52,6 +52,11 @@ impl HiclashCore {
         run_blocking(|| MihomoManager::global().stop(false)).await;
     }
 
+    /// Synchronously stops Mihomo and restores system proxy on app quit.
+    pub fn stop_core_sync() {
+        MihomoManager::global().stop(false);
+    }
+
     /// Switches routing mode (`rule`, `global`, `direct`).
     pub async fn set_mode(mode: String) -> Result<(), String> {
         run_blocking_res(move || MihomoManager::global().set_mode(&mode)).await

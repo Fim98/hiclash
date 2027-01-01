@@ -178,6 +178,81 @@ pub fn authorize_tun_helper(
 }
 
 #[cfg(target_os = "macos")]
+fn detect_primary_network_service() -> Option<String> {
+    use std::process::Command;
+
+    let route_out = Command::new("/sbin/route")
+        .args(["-n", "get", "default"])
+        .output()
+        .ok()?;
+    let route_str = String::from_utf8_lossy(&route_out.stdout);
+    let dev = route_str
+        .lines()
+        .map(str::trim)
+        .find_map(|l| l.strip_prefix("interface:").map(|v| v.trim().to_string()))?;
+
+    let order_out = Command::new("/usr/sbin/networksetup")
+        .arg("-listnetworkserviceorder")
+        .output()
+        .ok()?;
+    let order_str = String::from_utf8_lossy(&order_out.stdout);
+    let mut current_service: Option<String> = None;
+    for raw in order_str.lines() {
+        let trimmed = raw.trim();
+        if trimmed.starts_with('(')
+            && let Some(close_idx) = trimmed.find(')')
+        {
+            let name = trimmed[close_idx + 1..].trim();
+            if !name.is_empty() && !name.starts_with('*') {
+                current_service = Some(name.to_string());
+            } else {
+                current_service = None;
+            }
+        } else if trimmed.contains(&format!("Device: {dev}"))
+            && let Some(svc) = current_service.take()
+        {
+            return Some(svc);
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "macos")]
+pub fn detect_external_tun_route() -> Option<String> {
+    use std::process::Command;
+    let out = Command::new("/sbin/route")
+        .args(["-n", "get", "8.8.8.8"])
+        .output()
+        .ok()?;
+    let s = String::from_utf8_lossy(&out.stdout);
+    s.lines()
+        .map(str::trim)
+        .find_map(|l| l.strip_prefix("interface:").map(|v| v.trim().to_string()))
+        .filter(|iface| iface.starts_with("utun"))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn detect_external_tun_route() -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn verify_web_proxy(service: &str, expected_port: u16) -> bool {
+    let Ok(out) = std::process::Command::new("/usr/sbin/networksetup")
+        .args(["-getwebproxy", service])
+        .output()
+    else {
+        return false;
+    };
+    let s = String::from_utf8_lossy(&out.stdout);
+    let enabled = s.lines().any(|l| l.trim() == "Enabled: Yes");
+    let port_ok = s
+        .lines()
+        .any(|l| l.trim() == format!("Port: {expected_port}"));
+    enabled && port_ok
+}
+
+#[cfg(target_os = "macos")]
 pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, String> {
     use std::process::Command;
 
@@ -186,16 +261,25 @@ pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, S
         .output()
         .map_err(|e| format!("networksetup failed: {e}"))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
-    let services: Vec<&str> = stdout
+    let mut services: Vec<String> = stdout
         .lines()
         .map(|l| l.trim())
         .filter(|l| !l.is_empty() && !l.starts_with('*') && !l.starts_with("An asterisk"))
+        .map(str::to_string)
         .collect();
 
-    let port_str = port.to_string();
-    let mut updated = 0usize;
+    let primary = detect_primary_network_service();
+    if let Some(ref p) = primary
+        && !services.iter().any(|s| s == p)
+    {
+        services.insert(0, p.clone());
+    }
 
-    for svc in services {
+    let port_str = port.to_string();
+    let mut updated = Vec::new();
+    let mut verified_primary = false;
+
+    for svc in &services {
         if enable {
             let r1 = Command::new("/usr/sbin/networksetup")
                 .args(["-setwebproxy", svc, host, &port_str])
@@ -205,6 +289,15 @@ pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, S
                 .status();
             let r3 = Command::new("/usr/sbin/networksetup")
                 .args(["-setsocksfirewallproxy", svc, host, &port_str])
+                .status();
+            let s1 = Command::new("/usr/sbin/networksetup")
+                .args(["-setwebproxystate", svc, "on"])
+                .status();
+            let s2 = Command::new("/usr/sbin/networksetup")
+                .args(["-setsecurewebproxystate", svc, "on"])
+                .status();
+            let s3 = Command::new("/usr/sbin/networksetup")
+                .args(["-setsocksfirewallproxystate", svc, "on"])
                 .status();
             let _ = Command::new("/usr/sbin/networksetup")
                 .args([
@@ -219,10 +312,16 @@ pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, S
                 ])
                 .status();
             if r1.is_ok_and(|s| s.success())
-                || r2.is_ok_and(|s| s.success())
-                || r3.is_ok_and(|s| s.success())
+                && r2.is_ok_and(|s| s.success())
+                && r3.is_ok_and(|s| s.success())
+                && s1.is_ok_and(|s| s.success())
+                && s2.is_ok_and(|s| s.success())
+                && s3.is_ok_and(|s| s.success())
             {
-                updated += 1;
+                if primary.as_deref() == Some(svc.as_str()) || svc.eq_ignore_ascii_case("Wi-Fi") {
+                    verified_primary = verified_primary || verify_web_proxy(svc, port);
+                }
+                updated.push(svc.as_str());
             }
         } else {
             let _ = Command::new("/usr/sbin/networksetup")
@@ -234,12 +333,23 @@ pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, S
             let _ = Command::new("/usr/sbin/networksetup")
                 .args(["-setsocksfirewallproxystate", svc, "off"])
                 .status();
-            updated += 1;
+            updated.push(svc.as_str());
         }
     }
 
     if enable {
-        Ok(format!("System proxy enabled on {updated} service(s)"))
+        if updated.is_empty() {
+            return Err("No active macOS network service updated".to_string());
+        }
+        let target_label = primary
+            .as_deref()
+            .unwrap_or_else(|| updated.first().copied().unwrap_or("Network"));
+        if !verified_primary && primary.is_some() {
+            return Err(format!(
+                "System proxy set on {target_label} ({host}:{port}) but verification failed"
+            ));
+        }
+        Ok(format!("System proxy -> {target_label} ({host}:{port})"))
     } else {
         Ok("System proxy disabled".to_string())
     }

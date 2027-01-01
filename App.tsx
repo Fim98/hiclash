@@ -89,7 +89,7 @@ function MainApp() {
 
   initStore();
   const stopReopen = Application.on("reopen", () => win.focus());
-  const stopQuit = Application.on("quit", () => HiclashCore.stopCore());
+  const stopQuit = Application.on("quit", () => HiclashCore.stopCoreSync());
   cleanup(() => {
     stopReopen();
     stopQuit();
