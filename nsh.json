@@ -1,15 +1,14 @@
 {
   "name": "hiclash",
   "id": "com.fimzen.hiclash",
-  "version": "2.0.14",
-  "build": 15,
+  "version": "2.0.15",
+  "build": 16,
   "icon": {
     "macos": "assets/icon-macos.png",
     "windows": "assets/icon.png",
     "linux": "assets/icon.png"
   },
   "singleInstance": true,
-  "dataDir": "${homeDir}/.config/hiclash",
   "locales": ["en", "zh-CN"],
   "window": {
     "title": "hiclash",

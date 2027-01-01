@@ -415,3 +415,38 @@ pub fn set_system_proxy(enable: bool, host: &str, port: u16) -> Result<String, S
         Ok("System proxy disabled".to_string())
     }
 }
+
+/// Disables OS system proxy without blocking NSH's 200 ms quit listener window.
+pub fn disable_system_proxy_detached(port: u16) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::process::{Command, Stdio};
+        let port_str = port.to_string();
+        let script = r#"
+expected="$1"
+/usr/sbin/networksetup -listallnetworkservices | while IFS= read -r svc; do
+  case "$svc" in
+    ""|"An asterisk"*|\**) continue ;;
+  esac
+  if /usr/sbin/networksetup -getwebproxy "$svc" 2>/dev/null | grep -q "^Port: ${expected}$"; then
+    /usr/sbin/networksetup -setwebproxystate "$svc" off >/dev/null 2>&1 || true
+    /usr/sbin/networksetup -setsecurewebproxystate "$svc" off >/dev/null 2>&1 || true
+    /usr/sbin/networksetup -setsocksfirewallproxystate "$svc" off >/dev/null 2>&1 || true
+  fi
+done
+"#;
+        let _ = Command::new("/bin/sh")
+            .args(["-c", script, "_", &port_str])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = port;
+        std::thread::spawn(move || {
+            let _ = set_system_proxy(false, "127.0.0.1", port);
+        });
+    }
+}

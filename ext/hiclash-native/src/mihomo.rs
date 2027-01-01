@@ -476,6 +476,43 @@ impl MihomoManager {
         self.push_log("info", "Mihomo stopped");
     }
 
+    /// Fast, non-blocking shutdown for NSH's `quit` listener (<200 ms budget).
+    /// Avoids blocking sleeps that trigger trial OTA package rollback.
+    pub fn stop_for_quit(&self) {
+        let (mut child_opt, stdin_opt, was_priv, disable_sys_proxy, mixed_port) = {
+            let mut g = match self.inner.lock() {
+                Ok(g) => g,
+                Err(_) => return,
+            };
+            let child = g.child.take();
+            let stdin = g.helper_stdin.take();
+            let priv_flag = g.running_privileged;
+            let was_sys_proxy = g.system_proxy;
+            let port = g.mixed_port;
+            g.running = false;
+            g.running_privileged = false;
+            g.started_at = None;
+            g.tun_device = None;
+            g.system_proxy = false;
+            (child, stdin, priv_flag, was_sys_proxy, port)
+        };
+
+        if was_priv {
+            // `hiclash-helper` gracefully stops Mihomo on STOP or stdin EOF.
+            if let Some(mut s) = stdin_opt {
+                let _ = s.write_all(b"STOP\n");
+                let _ = s.flush();
+                drop(s);
+            }
+        } else if let Some(ref mut c) = child_opt {
+            let _ = c.kill();
+        }
+
+        if disable_sys_proxy {
+            system_proxy::disable_system_proxy_detached(mixed_port);
+        }
+    }
+
     fn ctl_request(
         &self,
         method: reqwest::Method,

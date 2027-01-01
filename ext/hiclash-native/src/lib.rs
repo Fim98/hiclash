@@ -54,7 +54,7 @@ impl HiclashCore {
 
     /// Synchronously stops Mihomo and restores system proxy on app quit.
     pub fn stop_core_sync() {
-        MihomoManager::global().stop(false);
+        MihomoManager::global().stop_for_quit();
     }
 
     /// Switches routing mode (`rule`, `global`, `direct`).

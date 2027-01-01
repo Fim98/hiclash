@@ -27,11 +27,11 @@ pub const DEFAULT_PREFERRED_HOSTS: &[&str] = &[
 ];
 
 pub fn config_dir() -> PathBuf {
-    if let Some(dir) = nsh_core::data_dir() {
-        return dir;
-    }
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
         return PathBuf::from(home).join(".config").join("hiclash");
+    }
+    if let Some(dir) = nsh_core::data_dir() {
+        return dir;
     }
     std::env::temp_dir().join("hiclash")
 }

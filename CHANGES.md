@@ -1,3 +1,8 @@
+## hiclash v2.0.15
+
+- Fixed OTA updates reverting after restart by removing custom `dataDir` from `nsh.json` so NSH's JS updater and macOS launcher both use `~/Library/Application Support/com.fimzen.hiclash/updates/`, while keeping Mihomo user configs, subscriptions, and geodata in `~/.config/hiclash/`.
+- Fixed app quit cleanup exceeding NSH's 200 ms quit-listener timeout (which risked rolling back trial OTA packages) by making `stop_core_sync()` signal `hiclash-helper` non-blockingly and disable system proxy in a detached command.
+
 ## hiclash v2.0.14
 
 - Verified end-to-end GitHub Actions Release build with strictly older delta base selection and Cargo caching.
