@@ -21,7 +21,6 @@ import { LogsPage } from "./src/pages/LogsPage";
 import { OverviewPage } from "./src/pages/OverviewPage";
 import { ProfilesPage } from "./src/pages/ProfilesPage";
 import { ProxiesPage } from "./src/pages/ProxiesPage";
-import { RulesPage } from "./src/pages/RulesPage";
 import { SettingsPage } from "./src/pages/SettingsPage";
 import {
   activePage,
@@ -192,7 +191,6 @@ function MainApp() {
           <If when={activePage() === "cdn"}><CdnPage /></If>
           <If when={activePage() === "connections"}><ConnectionsPage /></If>
           <If when={activePage() === "logs"}><LogsPage /></If>
-          <If when={activePage() === "rules"}><RulesPage /></If>
           <If when={activePage() === "settings"}><SettingsPage /></If>
         </View>
 
