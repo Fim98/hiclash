@@ -7,15 +7,12 @@ import {
   activateProfile,
   activePage,
   activeProfile,
-  applyCdnHost,
   copiedEnv,
   copyProxyEnvCmd,
   formatSpeed,
   packageUpdate,
   popoverGroup,
   popoverRoute,
-  preferredHosts,
-  probeCdnPool,
   setRoutingMode,
   snapshot,
   switchProxyNode,
@@ -204,18 +201,6 @@ export function TrayPopover() {
                 <Icon name="chevron-right" size={12} tone="muted" />
               </View>
             </Button>
-
-            <Button
-              onPress={() => popoverRoute.set("cdn")}
-              class="flex-row items-center justify-between rounded-lg px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
-              style={[SQUIRCLE, INTERACTIVE_TRANSITION]}
-            >
-              <View class="flex-row items-center gap-2">
-                <Icon name="cdn" size={13} tone="muted" />
-                <Text class="text-[12.5px] text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
-              </View>
-              <Icon name="chevron-right" size={12} tone="muted" />
-            </Button>
           </View>
 
           {/* OTA Ready Banner */}
@@ -337,35 +322,6 @@ export function TrayPopover() {
                     </Button>
                   );
                 }}
-              </Each>
-            </View>
-          </Scroll>
-        </View>
-      </If>
-
-      {/* CDN Drill-down */}
-      <If when={popoverRoute() === "cdn"}>
-        <View>
-          <View class="flex-row items-center justify-between border-b border-zinc-900/7 px-2.5 py-2 dark:border-white/9">
-            <Btn label={t("common.back")} icon="chevron-left" variant="ghost" size="sm" onPress={() => popoverRoute.set("home")} />
-            <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
-            <IconBtn icon="bolt" accessibilityLabel="Probe" onPress={() => void probeCdnPool(null)} />
-          </View>
-          <Scroll class="max-h-72 p-1.5">
-            <View class="gap-0.5">
-              <Each of={preferredHosts().slice(0, 8)} key={(h) => h.host}>
-                {(host) => (
-                  <Button
-                    onPress={() => void applyCdnHost(host().host)}
-                    class="flex-row items-center justify-between rounded-lg px-2.5 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
-                    style={[SQUIRCLE, INTERACTIVE_TRANSITION]}
-                  >
-                    <Text class="text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
-                      {host().host}
-                    </Text>
-                    <DelayPill ms={host().latency_ms} />
-                  </Button>
-                )}
               </Each>
             </View>
           </Scroll>

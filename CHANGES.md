@@ -1,3 +1,9 @@
+## hiclash v2.0.9
+
+- Removed CDN Optimizer from the sidebar, Overview summary cards, and tray popover.
+- Grouped all direct share-link imports (`vless://`, `vmess://`, `ss://`, `trojan://`, `hy2://`, etc.) into a single `Custom Nodes` (`自建节点`) profile instead of creating separate `Imported (1)` cards per link, automatically consolidating legacy `nodes-*` entries on startup.
+- Kept the active subscription selected when importing or deleting custom nodes and hot-reloaded Mihomo with the updated custom node list.
+
 ## hiclash v2.0.8
 
 - Temporarily removed the read-only Rules page from sidebar navigation to keep the desktop shell focused (Mihomo's underlying routing rule engine remains unchanged).

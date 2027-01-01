@@ -166,12 +166,7 @@ impl HiclashCore {
 
     /// Deletes a custom node by ID.
     pub async fn delete_custom_node(id: String) -> Result<(), String> {
-        run_blocking_res(move || {
-            let mut nodes = storage::load_custom_nodes();
-            nodes.retain(|n| n.id != id);
-            storage::save_custom_nodes(&nodes).map_err(|e| e.to_string())
-        })
-        .await
+        run_blocking_res(move || MihomoManager::global().delete_custom_node(&id)).await
     }
 
     /// Returns JSON `CdnOptimizeState` for the active profile.

@@ -83,6 +83,7 @@ profiles:
   local_config: Local configuration
   summary: "%{nodes} nodes · %{rules} rules"
   custom_nodes: Custom Nodes (%{count})
+  custom_group_name: Custom Nodes
   custom_nodes_hint: Injected automatically on launch
   custom_nodes_empty: No saved custom nodes yet
 cdn:
