@@ -37,7 +37,10 @@ export function TrayPopover() {
   };
 
   return (
-    <View class="w-[296px] bg-white/75 dark:bg-[#191C24]/80">
+    <View
+      macos={{ backdrop: { material: "popover", blending: "behindWindow", state: "active" } }}
+      class="w-[296px] overflow-hidden rounded-[14px] border border-zinc-900/12 bg-white/76 dark:border-white/15 dark:bg-[#1C1F2A]/82"
+    >
       <If when={popoverRoute() === "home"}>
         <View>
           {/* Compact Hero Header */}
@@ -141,7 +144,7 @@ export function TrayPopover() {
                     popoverGroup.set(grp().name);
                     popoverRoute.set("group");
                   }}
-                  class="flex-row items-center justify-between rounded-md px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/8"
+                  class="flex-row items-center justify-between rounded-lg px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
                 >
                   <View class="flex-row items-center gap-2">
                     <Icon name="proxies" size={13} tone="muted" />
@@ -167,7 +170,7 @@ export function TrayPopover() {
           <View class="border-b border-zinc-900/8 px-1.5 py-1 dark:border-white/10">
             <Button
               onPress={() => popoverRoute.set("profiles")}
-              class="flex-row items-center justify-between rounded-md px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/8"
+              class="flex-row items-center justify-between rounded-lg px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
             >
               <View class="flex-row items-center gap-2">
                 <Icon name="profiles" size={13} tone="muted" />
@@ -186,7 +189,7 @@ export function TrayPopover() {
 
             <Button
               onPress={() => popoverRoute.set("cdn")}
-              class="flex-row items-center justify-between rounded-md px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/8"
+              class="flex-row items-center justify-between rounded-lg px-2 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
             >
               <View class="flex-row items-center gap-2">
                 <Icon name="cdn" size={13} tone="muted" />
@@ -251,7 +254,7 @@ export function TrayPopover() {
                     <Button
                       onPress={() => void switchProxyNode(popoverGroup(), nodeName())}
                       class={`flex-row items-center justify-between rounded-md px-2.5 py-1.5 ${
-                        sel() ? "bg-[#6C4DFF]/15" : "hover:bg-zinc-900/6 dark:hover:bg-white/8"
+                        sel() ? "bg-[#6C4DFF]/15" : "hover:bg-zinc-900/6 dark:hover:bg-white/10"
                       }`}
                     >
                       <Text
@@ -328,7 +331,7 @@ export function TrayPopover() {
                 {(host) => (
                   <Button
                     onPress={() => void applyCdnHost(host().host)}
-                    class="flex-row items-center justify-between rounded-md px-2.5 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/8"
+                    class="flex-row items-center justify-between rounded-lg px-2.5 py-1.5 hover:bg-zinc-900/6 dark:hover:bg-white/10"
                   >
                     <Text class="text-[12px] font-medium text-zinc-900 dark:text-zinc-100">{host().host}</Text>
                     <DelayPill ms={host().latency_ms} />

@@ -1,3 +1,9 @@
+## hiclash v2.0.2
+
+- Replaced square popup backdrop on `TrayPopover` with a transparent shadowed popup window hosting a `14px` rounded, `NSVisualEffectView` (`popover`) blurred container and hairline border for native macOS rounded corners.
+- Replaced hand-drawn tray SVGs with pixel-exact original `hiclash` 36x36 artwork wrapped as template `.svg` assets so macOS menu bar icons keep authentic cat silhouettes and adapt cleanly to light/dark menu bars.
+- Removed the reactive signal write inside `effect` in `SettingsPage`.
+
 ## hiclash v2.0.1
 
 - Switched menu bar tray icons to crisp monochrome vector `.svg` template icons that automatically adapt to macOS light/dark menu bars and wallpapers.
