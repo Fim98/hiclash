@@ -30,23 +30,23 @@ export function Btn(props: {
   onPress: () => void;
   class?: string;
 }) {
-  const variant = props.variant ?? "default";
-  const sizeCls =
+  const variant = () => props.variant ?? "default";
+  const sizeCls = () =>
     props.size === "sm" ? "h-[26px] px-2.5 text-[11.5px] rounded-lg" : "h-8 px-3.5 text-[12.5px] rounded-[10px]";
-  const colorCls =
-    variant === "primary"
+  const colorCls = () =>
+    variant() === "primary"
       ? "bg-[#6C4DFF] hover:bg-[#5E3FF2] dark:bg-[#8E75FF] dark:hover:bg-[#9E88FF]"
-      : variant === "danger"
+      : variant() === "danger"
       ? "bg-rose-500/12 border border-rose-500/25 hover:bg-rose-500/18"
-      : variant === "ghost"
+      : variant() === "ghost"
       ? "bg-transparent hover:bg-zinc-900/5 dark:hover:bg-white/8"
       : "bg-white hover:bg-zinc-50 dark:bg-[#232735] dark:hover:bg-[#2B3042] border border-zinc-900/9 dark:border-white/10";
-  const textCls =
-    variant === "primary"
+  const textCls = () =>
+    variant() === "primary"
       ? "text-white font-semibold"
-      : variant === "danger"
+      : variant() === "danger"
       ? "text-rose-600 dark:text-rose-400 font-semibold"
-      : variant === "ghost"
+      : variant() === "ghost"
       ? "text-zinc-600 dark:text-zinc-300 font-medium"
       : "text-zinc-800 dark:text-zinc-100 font-medium";
 
@@ -54,18 +54,18 @@ export function Btn(props: {
     <Button
       disabled={props.disabled}
       onPress={props.onPress}
-      class={`flex-row items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-45 ${sizeCls} ${colorCls} ${props.class ?? ""}`}
+      class={`flex-row items-center justify-center gap-1.5 active:scale-[0.98] disabled:opacity-45 ${sizeCls()} ${colorCls()} ${props.class ?? ""}`}
       style={[SQUIRCLE, INTERACTIVE_TRANSITION]}
     >
       <If when={Boolean(props.icon)}>
         <Icon
           name={props.icon!}
           size={props.size === "sm" ? 12.5 : 13.5}
-          color={variant === "primary" ? "#FFFFFF" : variant === "danger" ? "#F43F5E" : undefined}
-          tone={variant === "ghost" ? "secondary" : "primary"}
+          color={variant() === "primary" ? "#FFFFFF" : variant() === "danger" ? "#F43F5E" : undefined}
+          tone={variant() === "ghost" ? "secondary" : "primary"}
         />
       </If>
-      <Text class={textCls}>{props.label}</Text>
+      <Text class={textCls()}>{props.label}</Text>
     </Button>
   );
 }
@@ -105,31 +105,31 @@ export function Pill(props: {
   tabular?: boolean;
   class?: string;
 }) {
-  const tone = props.tone ?? "neutral";
-  const bg =
-    tone === "accent"
+  const tone = () => props.tone ?? "neutral";
+  const bg = () =>
+    tone() === "accent"
       ? "bg-[#6C4DFF]/12 dark:bg-[#8E75FF]/18"
-      : tone === "green"
+      : tone() === "green"
       ? "bg-emerald-500/12"
-      : tone === "amber"
+      : tone() === "amber"
       ? "bg-amber-500/12"
-      : tone === "rose"
+      : tone() === "rose"
       ? "bg-rose-500/12"
       : "bg-zinc-900/6 dark:bg-white/9";
-  const fg =
-    tone === "accent"
+  const fg = () =>
+    tone() === "accent"
       ? "text-[#6C4DFF] dark:text-[#A491FF]"
-      : tone === "green"
+      : tone() === "green"
       ? "text-emerald-600 dark:text-emerald-400"
-      : tone === "amber"
+      : tone() === "amber"
       ? "text-amber-600 dark:text-amber-400"
-      : tone === "rose"
+      : tone() === "rose"
       ? "text-rose-600 dark:text-rose-400"
       : "text-zinc-600 dark:text-zinc-300";
 
   return (
-    <View class={`items-center justify-center rounded-md px-2 py-0.5 ${bg} ${props.class ?? ""}`} style={SQUIRCLE}>
-      <Text class={`text-[11.5px] font-semibold ${fg}`} style={props.tabular ? TABULAR_NUMS : undefined}>
+    <View class={`items-center justify-center rounded-md px-2 py-0.5 ${bg()} ${props.class ?? ""}`} style={SQUIRCLE}>
+      <Text class={`text-[11.5px] font-semibold ${fg()}`} style={props.tabular ? TABULAR_NUMS : undefined}>
         {props.label}
       </Text>
     </View>
@@ -137,23 +137,21 @@ export function Pill(props: {
 }
 
 export function DelayPill(props: { ms: number | null }) {
-  const ms = props.ms;
-  if (ms === null || ms <= 0) {
-    return (
-      <Text class="text-[11.5px] font-medium text-zinc-400 dark:text-zinc-500" style={TABULAR_NUMS}>
-        —
-      </Text>
-    );
-  }
-  const colorCls =
-    ms < 80
-      ? "text-emerald-600 dark:text-emerald-400"
-      : ms < 160
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-rose-600 dark:text-rose-400";
+  const label = () => {
+    const ms = props.ms;
+    return ms === null || ms <= 0 ? "—" : `${ms} ms`;
+  };
+  const cls = () => {
+    const ms = props.ms;
+    if (ms === null || ms <= 0) return "text-[11.5px] font-medium text-zinc-400 dark:text-zinc-500";
+    if (ms < 80) return "text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400";
+    if (ms < 160) return "text-[11.5px] font-semibold text-amber-600 dark:text-amber-400";
+    return "text-[11.5px] font-semibold text-rose-600 dark:text-rose-400";
+  };
+
   return (
-    <Text class={`text-[11.5px] font-semibold ${colorCls}`} style={TABULAR_NUMS}>
-      {`${ms} ms`}
+    <Text class={cls()} style={TABULAR_NUMS}>
+      {label()}
     </Text>
   );
 }
@@ -238,12 +236,12 @@ export function Segmented(props: {
 }
 
 export function ProgressBar(props: { percent: number; class?: string }) {
-  const pct = Math.max(0, Math.min(100, props.percent));
+  const widthPct = (): `${number}%` => `${Math.max(0, Math.min(100, props.percent))}%`;
   return (
     <View class={`h-1.5 w-full overflow-hidden rounded-full bg-zinc-900/8 dark:bg-white/10 ${props.class ?? ""}`}>
       <View
         class="h-full rounded-full bg-[#6C4DFF] dark:bg-[#8E75FF]"
-        style={{ width: `${pct}%` }}
+        style={{ width: widthPct() }}
       />
     </View>
   );
