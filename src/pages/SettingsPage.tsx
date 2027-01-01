@@ -3,6 +3,7 @@ import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { HiclashCore } from "hiclash-native";
 import {
+  appearancePref,
   applyReadyUpdate,
   appUpdate,
   appUpdateReady,
@@ -16,6 +17,7 @@ import {
   packageUpdate,
   refreshSnapshot,
   snapshot,
+  switchAppearance,
   switchLanguage,
   toggleLaunchAtLogin,
   updateBusy,
@@ -149,6 +151,20 @@ export function SettingsPage() {
 
           <Card class="flex-1 gap-3">
             <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Preferences</Text>
+            <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
+              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Appearance</Text>
+              <View class="w-44">
+                <Segmented
+                  items={[
+                    { id: "system", label: "Auto" },
+                    { id: "light", label: "Light" },
+                    { id: "dark", label: "Dark" },
+                  ]}
+                  value={appearancePref()}
+                  onSelect={(p) => switchAppearance(p as "system" | "light" | "dark")}
+                />
+              </View>
+            </View>
             <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Language</Text>
               <View class="w-36">

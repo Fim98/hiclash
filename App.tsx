@@ -9,10 +9,10 @@ import {
 } from "nsh/desktop";
 import { t } from "nsh/i18n";
 import { HiclashCore } from "hiclash-native";
-import trayIconCore from "./assets/tray-icon-core@2x.png";
-import trayIconStopped from "./assets/tray-icon-stopped@2x.png";
-import trayIconTun from "./assets/tray-icon-tun@2x.png";
-import trayIconSys from "./assets/tray-icon@2x.png";
+import trayIconCore from "./assets/tray-core.svg";
+import trayIconStopped from "./assets/tray-stopped.svg";
+import trayIconSys from "./assets/tray-sysproxy.svg";
+import trayIconTun from "./assets/tray-tun.svg";
 import { Sidebar } from "./src/components/Sidebar";
 import { TrayPopover } from "./src/components/TrayPopover";
 import { CdnPage } from "./src/pages/CdnPage";
@@ -62,13 +62,16 @@ function openTrayPopover(bounds: Bounds | null) {
     return;
   }
   popoverRoute.set("home");
-  const size = { width: 304, height: 468 };
+  const size = { width: 296, height: 360 };
   const pos = bounds ? positionAtIcon(bounds, size) : "center";
   Window.open(TrayPopover, {
     id: "tray-panel",
     kind: "popup",
     defaultSize: size,
     defaultPosition: pos,
+    sizeToContent: "height",
+    backdrop: "popover",
+    transparent: true,
     closeOnBlur: true,
     closeOnEscape: true,
     resizable: false,
@@ -174,6 +177,8 @@ function MainApp() {
         >
           <Btn
             label={t("common.quick_panel")}
+            icon="window"
+            variant="ghost"
             size="sm"
             onPress={() => openTrayPopover(null)}
           />
@@ -208,6 +213,7 @@ mount(() => (
     defaultSize={{ width: 1040, height: 672 }}
     minSize={{ width: 820, height: 540 }}
     titleBar={{ style: "hidden", height: 38, controlsOffset: { x: 14, y: 12 } }}
+    backdrop="window"
     restoreBounds
   >
     <MainApp />

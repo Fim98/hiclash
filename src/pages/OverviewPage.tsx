@@ -5,6 +5,7 @@ import {
   activePage,
   activeProfile,
   cdnState,
+  copiedEnv,
   copyProxyEnvCmd,
   formatBytes,
   formatSpeed,
@@ -57,9 +58,14 @@ export function OverviewPage() {
             </View>
           </View>
           <View class="flex-row items-center gap-2">
-            <Btn label={t("common.copy_env")} onPress={() => void copyProxyEnvCmd()} />
+            <Btn
+              label={t("common.copy_env")}
+              icon={copiedEnv() ? "check" : "copy"}
+              onPress={() => void copyProxyEnvCmd()}
+            />
             <Btn
               label={snapshot().running ? t("common.stop") : t("common.start")}
+              icon="power"
               variant={snapshot().running ? "default" : "primary"}
               onPress={() => void toggleCoreRunning()}
             />

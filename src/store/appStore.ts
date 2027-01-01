@@ -1,4 +1,4 @@
-import { Clipboard, computed, openUrl, signal } from "nsh";
+import { Clipboard, computed, openUrl, setColorScheme, signal } from "nsh";
 import { Application } from "nsh/desktop";
 import { setLocale } from "nsh/i18n";
 import {
@@ -52,8 +52,10 @@ export const logFilter = signal<"all" | "info" | "warn" | "error">("all");
 export const ruleFilter = signal<string>("all");
 
 export const toastText = signal<string | null>(null);
+export const copiedEnv = signal<boolean>(false);
 export const launchAtLogin = signal<boolean>(false);
 export const currentLang = signal<"zh-CN" | "en">("zh-CN");
+export const appearancePref = signal<"system" | "light" | "dark">("system");
 
 // Dual-Layer Updater Signals (Layer 1: OTA .nshpkg / .nshpatch, Layer 2: App binary zstd diff)
 export const updateChannel = signal<"stable" | "beta" | "canary">("stable");
@@ -231,11 +233,15 @@ export async function toggleLaunchAtLogin() {
   }
 }
 
+let copiedEnvTimer: ReturnType<typeof setTimeout> | null = null;
 export async function copyProxyEnvCmd() {
   const addr = snapshot().listen_addr;
   const cmd = `export https_proxy=http://${addr} http_proxy=http://${addr} all_proxy=socks5://${addr}`;
   try {
     await Clipboard.writeText(cmd);
+    copiedEnv.set(true);
+    if (copiedEnvTimer) clearTimeout(copiedEnvTimer);
+    copiedEnvTimer = setTimeout(() => copiedEnv.set(false), 1500);
     notify(`Copied proxy env (${addr})`);
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
@@ -368,6 +374,11 @@ export async function restoreCdnBackup() {
 export function switchLanguage(lang: "zh-CN" | "en") {
   currentLang.set(lang);
   setLocale(lang);
+}
+
+export function switchAppearance(pref: "system" | "light" | "dark") {
+  appearancePref.set(pref);
+  setColorScheme(pref);
 }
 
 export async function checkAllUpdates(quiet = false) {
