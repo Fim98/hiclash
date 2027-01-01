@@ -1,0 +1,41 @@
+app:
+  name: hiclash
+status:
+  running: Running
+  stopped: Stopped
+  core_only: Core Only
+  sys_proxy: System Proxy
+  tun: TUN Mode
+mode:
+  rule: Rule
+  global: Global
+  direct: Direct
+nav:
+  overview: Overview
+  proxies: Proxies
+  profiles: Profiles
+  cdn: CDN Optimizer
+  connections: Connections
+  logs: Logs
+  rules: Rules
+  settings: Settings & OTA
+common:
+  start: Start Core
+  stop: Stop Core
+  copy_env: Copy Shell Env
+  quick_panel: Quick Panel
+  main_window: Main Window
+  test_all: Test Latency
+  testing: Testing...
+  back: Back
+  save: Save
+  cancel: Cancel
+  close: Close
+  refresh: Refresh
+  import: Import
+  apply: Apply
+  restore: Restore Original
+  allow_lan: Allow LAN
+  launch_login: Launch at Login
+  mixed_port: Mixed Port
+  traffic: Traffic

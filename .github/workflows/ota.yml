@@ -1,0 +1,60 @@
+name: OTA Release
+
+on:
+  push:
+    tags: ["ota-*"]
+  workflow_dispatch:
+
+jobs:
+  ota:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.12.0"
+
+      - name: Check & Test
+        run: |
+          nsh check
+          nsh test
+
+      - name: Write Keys
+        env:
+          RELEASE_KEY: ${{ secrets.NSH_RELEASE_KEY }}
+          RELEASE_CERT: ${{ secrets.NSH_RELEASE_CERT }}
+          UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$RELEASE_KEY" > "$RUNNER_TEMP/keys/release.secret"
+          printf '%s\n' "$RELEASE_CERT" > "$RUNNER_TEMP/keys/release.cert"
+          printf '%s\n' "$UPDATE_KEY" > "$RUNNER_TEMP/keys/update.secret"
+
+      - name: Publish OTA Package & Delta Patches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist previous
+          PKG="dist/$(jq -r .id nsh.json)-$(jq -r .build nsh.json).nshpkg"
+          nsh publish --key "$RUNNER_TEMP/keys/release.secret" --cert "$RUNNER_TEMP/keys/release.cert" -o "$PKG"
+          gh release download --repo "${{ github.repository }}" -p '*.nshpkg' -D previous || true
+          PREV_ARGS=()
+          for f in previous/*.nshpkg; do [ -e "$f" ] && PREV_ARGS+=(--previous-package "$f"); done
+          TAG="${GITHUB_REF_NAME:-ota-b$(jq -r .build nsh.json)}"
+          nsh update-manifest --package "$PKG" "${PREV_ARGS[@]}" \
+            --notes CHANGES.md \
+            --key "$RUNNER_TEMP/keys/update.secret" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${TAG}" \
+            -o dist
+
+      - name: Create OTA Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME:-ota-b$(jq -r .build nsh.json)}"
+          gh release create "$TAG" dist/*.nshpkg dist/*.nshpatch dist/latest.json dist/latest.json.sig \
+            --title "hiclash OTA $TAG" \
+            --notes-file CHANGES.md

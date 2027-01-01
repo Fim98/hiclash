@@ -1,0 +1,41 @@
+app:
+  name: hiclash
+status:
+  running: 运行中
+  stopped: 已停止
+  core_only: 仅内核
+  sys_proxy: 系统代理
+  tun: 增强模式 TUN
+mode:
+  rule: 规则
+  global: 全局
+  direct: 直连
+nav:
+  overview: 仪表盘
+  proxies: 代理节点
+  profiles: 订阅与自建
+  cdn: CDN 优选
+  connections: 实时连接
+  logs: 实时日志
+  rules: 分流规则
+  settings: 设置与更新
+common:
+  start: 启动内核
+  stop: 停止内核
+  copy_env: 复制代理命令
+  quick_panel: 快捷面板
+  main_window: 主窗口
+  test_all: 一键测速
+  testing: 测速中...
+  back: 返回
+  save: 保存
+  cancel: 取消
+  close: 关闭
+  refresh: 刷新
+  import: 导入
+  apply: 应用
+  restore: 恢复原配置
+  allow_lan: 局域网共享
+  launch_login: 开机自启
+  mixed_port: 混合端口
+  traffic: 实时速率
