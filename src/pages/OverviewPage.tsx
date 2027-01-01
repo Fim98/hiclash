@@ -78,12 +78,12 @@ export function OverviewPage() {
                     class="text-[12px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]"
                     style={TABULAR_NUMS}
                   >
-                    {`· OTA v${packageUpdate()?.version ?? ""}`}
+                    {`· ${t("overview.ota_available", { version: packageUpdate()?.version ?? "" })}`}
                   </Text>
                 </If>
               </View>
               <Text class="text-[12px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-                {`${snapshot().listen_addr} · Uptime ${formatUptime(snapshot().uptime_secs)} · ${snapshot().groups[0]?.now ?? "DIRECT"}`}
+                {`${snapshot().listen_addr} · ${t("overview.uptime", { time: formatUptime(snapshot().uptime_secs) })} · ${snapshot().groups[0]?.now ?? "DIRECT"}`}
               </Text>
             </View>
           </View>
@@ -122,13 +122,16 @@ export function OverviewPage() {
                 {t("common.traffic")}
               </Text>
               <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-                {`Total ↑ ${formatBytes(snapshot().upload_total)} · ↓ ${formatBytes(snapshot().download_total)}`}
+                {t("overview.total_traffic", {
+                  up: formatBytes(snapshot().upload_total),
+                  down: formatBytes(snapshot().download_total),
+                })}
               </Text>
             </View>
 
             <View class="flex-row items-center py-1">
               <View class="flex-1 gap-1 pr-4">
-                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Download</Text>
+                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{t("overview.download")}</Text>
                 <Text
                   class="text-[20px] font-bold text-[#6C4DFF] dark:text-[#A491FF]"
                   style={[TABULAR_NUMS, { letterSpacing: -0.4 }]}
@@ -137,7 +140,7 @@ export function OverviewPage() {
                 </Text>
               </View>
               <View class="flex-1 gap-1 border-l border-zinc-900/7 pl-4 dark:border-white/8">
-                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Upload</Text>
+                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{t("overview.upload")}</Text>
                 <Text
                   class="text-[20px] font-bold text-emerald-600 dark:text-emerald-400"
                   style={[TABULAR_NUMS, { letterSpacing: -0.4 }]}
@@ -148,7 +151,7 @@ export function OverviewPage() {
             </View>
 
             <View class="flex-row items-center justify-between border-t border-zinc-900/6 pt-2.5 dark:border-white/7">
-              <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Active Connections</Text>
+              <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{t("overview.active_connections")}</Text>
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {String(snapshot().active_connections)}
               </Text>
@@ -157,7 +160,7 @@ export function OverviewPage() {
 
           <Card class="flex-1 gap-2">
             <View class="mb-0.5 flex-row items-center justify-between">
-              <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">Quick Controls</Text>
+              <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">{t("overview.quick_controls")}</Text>
               <View class="w-40">
                 <Segmented
                   items={[
@@ -172,7 +175,7 @@ export function OverviewPage() {
             </View>
             <SwitchRow
               title={t("status.sys_proxy")}
-              subtitle={`HTTP/SOCKS5 → ${snapshot().listen_addr}`}
+              subtitle={t("overview.sys_proxy_subtitle", { addr: snapshot().listen_addr })}
               checked={snapshot().system_proxy}
               green
               onChange={() => void toggleSystemProxy()}
@@ -180,7 +183,7 @@ export function OverviewPage() {
             <SwitchRow
               divider
               title={t("status.tun")}
-              subtitle={snapshot().tun_device ?? "Virtual NIC routing"}
+              subtitle={snapshot().tun_device ?? t("overview.tun_subtitle")}
               checked={snapshot().tun_enabled}
               onChange={() => void toggleTunMode()}
             />
@@ -200,16 +203,19 @@ export function OverviewPage() {
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
                 {t("nav.profiles")}
               </Text>
-              <Btn label="Manage" variant="ghost" size="sm" onPress={() => activePage.set("profiles")} />
+              <Btn label={t("common.manage")} variant="ghost" size="sm" onPress={() => activePage.set("profiles")} />
             </View>
             <Text
               class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
               style={{ numberOfLines: 1, letterSpacing: -0.2 }}
             >
-              {activeProfile()?.name ?? "Default"}
+              {activeProfile()?.name ?? t("common.default")}
             </Text>
             <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-              {`${activeProfile()?.node_count ?? 0} nodes · ${activeProfile()?.rule_count ?? 0} rules`}
+              {t("overview.profile_summary", {
+                nodes: String(activeProfile()?.node_count ?? 0),
+                rules: String(activeProfile()?.rule_count ?? 0),
+              })}
             </Text>
             <ProgressBar percent={quotaPct()} class="mt-0.5" />
           </Card>
@@ -217,16 +223,19 @@ export function OverviewPage() {
           <Card class="flex-1 gap-2">
             <View class="flex-row items-center justify-between">
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
-              <Btn label="Probe" variant="ghost" size="sm" onPress={() => activePage.set("cdn")} />
+              <Btn label={t("common.probe")} variant="ghost" size="sm" onPress={() => activePage.set("cdn")} />
             </View>
             <Text
               class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
               style={[TABULAR_NUMS, { numberOfLines: 1, letterSpacing: -0.2 }]}
             >
-              {cdnState().applied_host ?? "Not Applied"}
+              {cdnState().applied_host ?? t("overview.cdn_not_applied")}
             </Text>
             <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-              {`${cdnState().eligible_nodes.length} CDN nodes · ${cdnState().expanded_count} expanded`}
+              {t("overview.cdn_summary", {
+                nodes: String(cdnState().eligible_nodes.length),
+                expanded: String(cdnState().expanded_count),
+              })}
             </Text>
           </Card>
 
@@ -235,7 +244,7 @@ export function OverviewPage() {
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
                 {t("nav.proxies")}
               </Text>
-              <Btn label="Switch" variant="ghost" size="sm" onPress={() => activePage.set("proxies")} />
+              <Btn label={t("common.switch")} variant="ghost" size="sm" onPress={() => activePage.set("proxies")} />
             </View>
             <View class="gap-1.5">
               <Each of={snapshot().groups.slice(0, 3)} key={(g) => g.name}>

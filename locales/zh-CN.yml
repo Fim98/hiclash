@@ -34,8 +34,142 @@ common:
   refresh: 刷新
   import: 导入
   apply: 应用
+  applied: 已应用
   restore: 恢复原配置
   allow_lan: 局域网共享
   launch_login: 开机自启
   mixed_port: 混合端口
   traffic: 实时速率
+  delete: 删除
+  remove: 移除
+  clear: 清空
+  reset: 重置
+  active: 当前
+  activate: 启用
+  manage: 管理
+  probe: 优选
+  switch: 切换
+  all: 全部
+  none: 无
+  default: 默认
+  menu_settings: 设置...
+  menu_edit: 编辑
+overview:
+  uptime: 运行时长 %{time}
+  ota_available: OTA v%{version}
+  total_traffic: 累计 ↑ %{up} · ↓ %{down}
+  download: 下行
+  upload: 上行
+  active_connections: 活动连接
+  quick_controls: 快捷控制
+  tun_subtitle: 虚拟网卡全流量接管
+  sys_proxy_subtitle: HTTP/SOCKS5 → %{addr}
+  profile_summary: "%{nodes} 个节点 · %{rules} 条规则"
+  cdn_not_applied: 未应用优选域名
+  cdn_summary: "%{nodes} 个 CDN 节点 · 已展开 %{expanded} 个"
+proxies:
+  subtitle: 按策略组切换节点或并发测速
+  search_placeholder: 搜索节点...
+  sort_latency: 按延迟排序
+  sort_default: 默认排序
+  empty_running: 当前分组没有匹配节点
+  empty_stopped: 启动内核后加载代理节点
+profiles:
+  subtitle: 导入 Clash 订阅链接或 ss:// vless:// vmess:// trojan:// hy2:// 分享链接
+  update_all: 全部更新
+  edit_config: 编辑 config.yaml
+  name_placeholder: 名称（可选）
+  url_placeholder: 粘贴订阅链接或节点分享链接...
+  local_config: 本地配置
+  summary: "%{nodes} 个节点 · %{rules} 条规则"
+  custom_nodes: 自建节点 (%{count})
+  custom_nodes_hint: 启动时自动注入内核
+  custom_nodes_empty: 暂无自建节点
+cdn:
+  subtitle: 通过 TLS+SNI 握手探测边缘节点，选择更快的 CDN 路由
+  expand_auto: 展开 CDN-Auto
+  probe_action: TLS+SNI 测速
+  add_placeholder: 添加优选域名或 IP（例如 icook.hk 或 104.16.1.1:443）
+  add_host: 添加域名
+  pool_title: 优选域名池
+  applied_label: "已应用：%{host}"
+  none_applied: 未应用
+  sni_failed: SNI 失败
+connections:
+  subtitle: 通过 Mihomo 的活动 TCP/UDP 会话
+  search_placeholder: 筛选目标地址或规则...
+  close_all: 断开全部
+  empty: 暂无活动连接
+logs:
+  subtitle: 内核与引擎运行事件日志
+  level_all: 全部
+  level_info: 信息
+  level_warn: 警告
+  level_error: 错误
+rules:
+  subtitle: 按优先级排列的当前分流规则
+  type_all: 全部
+  type_geosite: Geosite
+  type_domain: 域名
+  type_geoip: GeoIP
+settings:
+  open_config_dir: 打开配置目录
+  dev_build: 开发版
+  updater_title: 双层热更新
+  updater_signed: Ed25519 签名校验
+  updater_idle: 支持二进制差分与界面热更新补丁。
+  channel_stable: 稳定版
+  channel_beta: 测试版
+  channel_canary: 金丝雀
+  check_updates: 检查更新
+  checking: 检查中...
+  download_ota: 下载热更新补丁
+  download_update: 下载更新
+  install_restart: 安装并重启
+  install_on_quit: 退出时安装
+  system_network: 系统与网络
+  launch_login_sub: 登录系统后自动启动
+  current_addr: "当前：%{addr}"
+  preferences: 偏好设置
+  appearance: 外观主题
+  theme_auto: 跟随系统
+  theme_light: 浅色
+  theme_dark: 深色
+  language: 界面语言
+  traffic_counter: 流量统计
+tray:
+  stopped_tip: hiclash · 已停止
+  ota_ready: OTA v%{version} 可更新
+  upgrade: 立即更新 →
+  core_title: 内核信息
+  core_version: 版本
+  core_listen: 监听地址
+  core_connections: 活动连接
+  node_summary: "%{nodes} 个节点 · %{updated}"
+toast:
+  core_stopped: 内核已停止
+  core_started: 内核已启动（%{addr}）
+  tun_enabled: 已开启增强模式 TUN
+  tun_disabled: 已关闭增强模式 TUN
+  copied_env: 已复制代理环境变量（%{addr}）
+  latency_done: 延迟测速完成
+  profile_imported: 订阅已导入
+  profile_switched: 已切换订阅
+  profile_updated: 订阅已更新
+  profiles_updated: 已更新 %{count} 个订阅
+  config_saved: config.yaml 已保存并重载
+  probe_done: TLS+SNI 探测完成
+  cdn_applied: 已将 %{host} 应用到 %{count} 个节点
+  cdn_expanded: 已展开 %{count} 个 CDN-Auto 节点
+  cdn_restored: 已恢复原始配置
+  host_added: 已添加优选域名
+  invalid_port: 端口号无效（1-65535）
+  port_updated: 混合端口已切换到 %{addr}
+  enter_url_first: 请先输入订阅链接或分享链接
+  install_on_quit: 将在退出应用时安装更新
+  checking_updates: 正在检查更新...
+  ota_found: 发现热更新包 v%{version} (#%{build})
+  app_found: 发现新版本 v%{version}
+  up_to_date: 当前已是最新版本
+  ota_ready_msg: 热更新包已校验就绪，重启后生效
+  app_ready_msg: 新版本已校验就绪

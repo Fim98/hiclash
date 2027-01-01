@@ -21,17 +21,17 @@ export function ConnectionsPage() {
     <View class="flex-1 px-6 pb-5">
       <PageHeader
         title={`${t("nav.connections")} (${filtered().length})`}
-        subtitle="Active TCP/UDP sessions through Mihomo"
+        subtitle={t("connections.subtitle")}
         right={
           <View class="flex-row items-center gap-2">
             <Input
               value={connSearch()}
               onChange={(e) => connSearch.set(e.value)}
-              placeholder="Filter target or rule..."
+              placeholder={t("connections.search_placeholder")}
               class="h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
             />
             <Btn
-              label="Close All"
+              label={t("connections.close_all")}
               variant="danger"
               onPress={() => {
                 void HiclashCore.closeAllConnections().then(() => refreshSnapshot());
@@ -46,7 +46,7 @@ export function ConnectionsPage() {
           when={filtered().length > 0}
           else={
             <Card class="items-center py-12">
-              <Text class="text-[12.5px] text-zinc-500 dark:text-zinc-400">No active connections</Text>
+              <Text class="text-[12.5px] text-zinc-500 dark:text-zinc-400">{t("connections.empty")}</Text>
             </Card>
           }
         >
@@ -69,7 +69,7 @@ export function ConnectionsPage() {
                     {`↑${formatBytes(conn().upload)} ↓${formatBytes(conn().download)}`}
                   </Text>
                   <Btn
-                    label="Close"
+                    label={t("common.close")}
                     size="sm"
                     variant="ghost"
                     onPress={() => {

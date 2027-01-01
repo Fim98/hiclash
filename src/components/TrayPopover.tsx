@@ -199,7 +199,7 @@ export function TrayPopover() {
                   class="max-w-28 text-[11.5px] text-zinc-500 dark:text-zinc-400"
                   style={{ numberOfLines: 1 }}
                 >
-                  {activeProfile()?.name ?? "Default"}
+                  {activeProfile()?.name ?? t("common.default")}
                 </Text>
                 <Icon name="chevron-right" size={12} tone="muted" />
               </View>
@@ -226,9 +226,9 @@ export function TrayPopover() {
               style={INTERACTIVE_TRANSITION}
             >
               <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]" style={TABULAR_NUMS}>
-                {`OTA v${packageUpdate()?.version ?? ""} Ready`}
+                {t("tray.ota_ready", { version: packageUpdate()?.version ?? "" })}
               </Text>
-              <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">Upgrade →</Text>
+              <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">{t("tray.upgrade")}</Text>
             </Button>
           </If>
 
@@ -332,7 +332,7 @@ export function TrayPopover() {
                         </If>
                       </View>
                       <Text class="mt-0.5 text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-                        {`${prof().node_count} nodes · ${prof().updated_at}`}
+                        {t("tray.node_summary", { nodes: String(prof().node_count), updated: prof().updated_at })}
                       </Text>
                     </Button>
                   );
@@ -377,24 +377,24 @@ export function TrayPopover() {
         <View>
           <View class="flex-row items-center justify-between border-b border-zinc-900/7 px-2.5 py-2 dark:border-white/9">
             <Btn label={t("common.back")} icon="chevron-left" variant="ghost" size="sm" onPress={() => popoverRoute.set("home")} />
-            <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Core</Text>
+            <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("tray.core_title")}</Text>
             <View class="w-10" />
           </View>
           <View class="gap-2.5 p-3.5">
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">Version</Text>
+              <Text class="text-[12px] text-zinc-500">{t("tray.core_version")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {snapshot().core_version}
               </Text>
             </View>
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">Listen</Text>
+              <Text class="text-[12px] text-zinc-500">{t("tray.core_listen")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {snapshot().listen_addr}
               </Text>
             </View>
             <View class="flex-row justify-between">
-              <Text class="text-[12px] text-zinc-500">Connections</Text>
+              <Text class="text-[12px] text-zinc-500">{t("tray.core_connections")}</Text>
               <Text class="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
                 {String(snapshot().active_connections)}
               </Text>

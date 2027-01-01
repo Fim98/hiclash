@@ -24,15 +24,15 @@ export function CdnPage() {
       <View class="gap-3.5 px-6 pb-6">
         <PageHeader
           title={t("nav.cdn")}
-          subtitle="Test edge hosts over TLS+SNI to pick the fastest CDN route"
+          subtitle={t("cdn.subtitle")}
           right={
             <View class="flex-row gap-2">
               <If when={cdnState().has_backup}>
                 <Btn label={t("common.restore")} onPress={() => void restoreCdnBackup()} />
               </If>
-              <Btn label="Expand CDN-Auto" onPress={() => void expandCdnAuto()} />
+              <Btn label={t("cdn.expand_auto")} onPress={() => void expandCdnAuto()} />
               <Btn
-                label={probingCdn() ? t("common.testing") : "TLS+SNI Probe"}
+                label={probingCdn() ? t("common.testing") : t("cdn.probe_action")}
                 variant="primary"
                 disabled={probingCdn()}
                 onPress={() => void probeCdnPool(firstSni())}
@@ -46,11 +46,11 @@ export function CdnPage() {
           <Input
             value={newHostInput()}
             onChange={(e) => newHostInput.set(e.value)}
-            placeholder="Add preferred host or IP (e.g. icook.hk or 104.16.1.1:443)"
+            placeholder={t("cdn.add_placeholder")}
             class="h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
           />
           <Btn
-            label="Add Host"
+            label={t("cdn.add_host")}
             onPress={() => {
               const raw = newHostInput().trim();
               if (!raw) return;
@@ -58,7 +58,7 @@ export function CdnPage() {
                 .then((res) => {
                   preferredHosts.set(JSON.parse(res));
                   newHostInput.set("");
-                  notify("Host added");
+                  notify(t("toast.host_added"));
                 })
                 .catch((e) => notify(String(e)));
             }}
@@ -67,9 +67,11 @@ export function CdnPage() {
 
         <Card class="gap-1">
           <View class="mb-1 flex-row items-center justify-between">
-            <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">Preferred Host Pool</Text>
+            <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">{t("cdn.pool_title")}</Text>
             <Text class="text-[12px] font-medium text-[#6C4DFF] dark:text-[#A491FF]" style={TABULAR_NUMS}>
-              {cdnState().applied_host ? `Applied: ${cdnState().applied_host}` : "None applied"}
+              {cdnState().applied_host
+                ? t("cdn.applied_label", { host: cdnState().applied_host ?? "" })
+                : t("cdn.none_applied")}
             </Text>
           </View>
           <View>
@@ -81,13 +83,15 @@ export function CdnPage() {
                       {`${entry().host}:${entry().port ?? 443}`}
                     </Text>
                     <If when={entry().failed}>
-                      <Text class="text-[11.5px] font-medium text-rose-600 dark:text-rose-400">SNI Failed</Text>
+                      <Text class="text-[11.5px] font-medium text-rose-600 dark:text-rose-400">
+                        {t("cdn.sni_failed")}
+                      </Text>
                     </If>
                   </View>
                   <View class="flex-row items-center gap-3">
                     <DelayPill ms={entry().latency_ms} />
                     <Btn
-                      label={cdnState().applied_host === entry().host ? "Applied" : t("common.apply")}
+                      label={cdnState().applied_host === entry().host ? t("common.applied") : t("common.apply")}
                       size="sm"
                       variant={cdnState().applied_host === entry().host ? "primary" : "default"}
                       onPress={() => void applyCdnHost(entry().host)}

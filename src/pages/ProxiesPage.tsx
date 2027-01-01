@@ -40,17 +40,17 @@ export function ProxiesPage() {
     <View class="flex-1 px-6 pb-5">
       <PageHeader
         title={t("nav.proxies")}
-        subtitle="Select active node per group or run concurrent latency checks"
+        subtitle={t("proxies.subtitle")}
         right={
           <View class="flex-row items-center gap-2">
             <Input
               value={nodeSearch()}
               onChange={(e) => nodeSearch.set(e.value)}
-              placeholder="Search node..."
+              placeholder={t("proxies.search_placeholder")}
               class="h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
             />
             <Btn
-              label={nodeSort() === "delay" ? "Sorted by Latency" : "Default Order"}
+              label={nodeSort() === "delay" ? t("proxies.sort_latency") : t("proxies.sort_default")}
               onPress={() => nodeSort.set(nodeSort() === "delay" ? "default" : "delay")}
             />
             <Btn
@@ -106,7 +106,7 @@ export function ProxiesPage() {
           else={
             <View class="items-center justify-center py-16">
               <Text class="text-[12.5px] text-zinc-500 dark:text-zinc-400">
-                {snapshot().running ? "No matching nodes in this group" : "Start core to load proxy groups"}
+                {snapshot().running ? t("proxies.empty_running") : t("proxies.empty_stopped")}
               </Text>
             </View>
           }

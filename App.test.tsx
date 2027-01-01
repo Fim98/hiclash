@@ -14,8 +14,8 @@ test("renders main window and navigates across commercial pages", async () => {
   expect(app.texts()).toContain(proxiesLabel);
 
   await app.press(cdnLabel);
-  expect(app.texts()).toContain("Preferred Host Pool");
+  expect(app.texts()).toContain(isZh ? "优选域名池" : "Preferred Host Pool");
 
   await app.press(settingsLabel);
-  expect(app.texts()).toContain("Dual-Layer Updater");
+  expect(app.texts()).toContain(isZh ? "双层热更新" : "Dual-Layer Updater");
 });

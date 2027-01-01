@@ -1,3 +1,8 @@
+## hiclash v2.0.6
+
+- Completed full Chinese (`zh-CN`) and English (`en`) localization across all pages, tray popover, application menu, toasts, and updater status messages.
+- Fixed update check on the default Stable channel by omitting `channel` when checking the default release manifest instead of passing an undeclared `"stable"` key.
+
 ## hiclash v2.0.5
 
 - Fixed reactive prop capture in `DelayPill`, `Btn`, `Pill`, and `ProgressBar` so node latencies, button states, and progress bars update live in place without switching tabs.

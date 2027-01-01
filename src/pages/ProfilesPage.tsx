@@ -27,12 +27,12 @@ export function ProfilesPage() {
       <View class="gap-3.5 px-6 pb-6">
         <PageHeader
           title={t("nav.profiles")}
-          subtitle="Import Clash subscription URLs or ss:// vless:// vmess:// trojan:// hy2:// share links"
+          subtitle={t("profiles.subtitle")}
           right={
             <View class="flex-row gap-2">
-              <Btn label="Update All" onPress={() => void refreshAllProfiles()} />
+              <Btn label={t("profiles.update_all")} onPress={() => void refreshAllProfiles()} />
               <Btn
-                label={yamlEditorOpen() ? t("common.close") : "Edit config.yaml"}
+                label={yamlEditorOpen() ? t("common.close") : t("profiles.edit_config")}
                 onPress={() => yamlEditorOpen.set(!yamlEditorOpen())}
               />
             </View>
@@ -44,13 +44,13 @@ export function ProfilesPage() {
           <Input
             value={importName()}
             onChange={(e) => importName.set(e.value)}
-            placeholder="Name (optional)"
+            placeholder={t("profiles.name_placeholder")}
             class="h-9 w-36 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
           />
           <Input
             value={importText()}
             onChange={(e) => importText.set(e.value)}
-            placeholder="Paste subscription URL or share links..."
+            placeholder={t("profiles.url_placeholder")}
             class="h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
           />
           <Btn
@@ -58,7 +58,7 @@ export function ProfilesPage() {
             variant="primary"
             onPress={() => {
               const raw = importText().trim();
-              if (!raw) return notify("Enter a URL or share link first");
+              if (!raw) return notify(t("toast.enter_url_first"));
               void importProfileInput(importName().trim(), raw).then(() => {
                 importText.set("");
                 importName.set("");
@@ -110,21 +110,26 @@ export function ProfilesPage() {
                     </Text>
                     <If
                       when={active()}
-                      else={<Btn label="Activate" size="sm" onPress={() => void activateProfile(prof().id)} />}
+                      else={<Btn label={t("common.activate")} size="sm" onPress={() => void activateProfile(prof().id)} />}
                     >
                       <View class="flex-row items-center gap-1.5">
                         <View class="h-1.5 w-1.5 rounded-full bg-[#6C4DFF] dark:bg-[#A491FF]" />
-                        <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">Active</Text>
+                        <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">
+                          {t("common.active")}
+                        </Text>
                       </View>
                     </If>
                   </View>
                   <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={{ numberOfLines: 1 }}>
-                    {prof().url ?? "Local configuration"}
+                    {prof().url ?? t("profiles.local_config")}
                   </Text>
                   <ProgressBar percent={pct()} />
                   <View class="flex-row items-center justify-between pt-0.5">
                     <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-                      {`${prof().node_count} nodes · ${prof().rule_count} rules`}
+                      {t("profiles.summary", {
+                        nodes: String(prof().node_count),
+                        rules: String(prof().rule_count),
+                      })}
                     </Text>
                     <View class="flex-row items-center gap-1.5">
                       <If when={Boolean(prof().url)}>
@@ -137,7 +142,7 @@ export function ProfilesPage() {
                       </If>
                       <If when={!active() && snapshot().profiles.length > 1}>
                         <Btn
-                          label="Delete"
+                          label={t("common.delete")}
                           size="sm"
                           variant="danger"
                           onPress={() => {
@@ -159,13 +164,13 @@ export function ProfilesPage() {
         <Card class="gap-1">
           <View class="mb-1 flex-row items-center justify-between">
             <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
-              {`Custom Nodes (${customNodes().length})`}
+              {t("profiles.custom_nodes", { count: String(customNodes().length) })}
             </Text>
-            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Injected automatically on launch</Text>
+            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{t("profiles.custom_nodes_hint")}</Text>
           </View>
           <If
             when={customNodes().length > 0}
-            else={<Text class="py-2 text-[12px] text-zinc-500 dark:text-zinc-400">No saved custom nodes yet</Text>}
+            else={<Text class="py-2 text-[12px] text-zinc-500 dark:text-zinc-400">{t("profiles.custom_nodes_empty")}</Text>}
           >
             <View>
               <Each of={customNodes()} key={(n) => n.id}>
@@ -178,7 +183,7 @@ export function ProfilesPage() {
                       </Text>
                     </View>
                     <Btn
-                      label="Remove"
+                      label={t("common.remove")}
                       size="sm"
                       variant="danger"
                       onPress={() => {

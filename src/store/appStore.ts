@@ -1,6 +1,6 @@
 import { Clipboard, computed, openUrl, setColorScheme, signal } from "nsh";
 import { Application } from "nsh/desktop";
-import { setLocale } from "nsh/i18n";
+import { setLocale, t } from "nsh/i18n";
 import {
   checkForPackage,
   checkForUpdate,
@@ -178,11 +178,11 @@ export function disposeStore() {
 export async function toggleCoreRunning() {
   if (snapshot().running) {
     await HiclashCore.stopCore();
-    notify("Core stopped");
+    notify(t("toast.core_stopped"));
   } else {
     try {
       const addr = await HiclashCore.startCore();
-      notify(`Core started on ${addr}`);
+      notify(t("toast.core_started", { addr }));
     } catch (e) {
       notify(e instanceof Error ? e.message : String(e));
     }
@@ -210,7 +210,7 @@ export async function toggleTunMode() {
   const next = !snapshot().tun_enabled;
   try {
     await HiclashCore.setTunMode(next);
-    notify(next ? "TUN enabled" : "TUN disabled");
+    notify(next ? t("toast.tun_enabled") : t("toast.tun_disabled"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -242,7 +242,7 @@ export async function copyProxyEnvCmd() {
     copiedEnv.set(true);
     if (copiedEnvTimer) clearTimeout(copiedEnvTimer);
     copiedEnvTimer = setTimeout(() => copiedEnv.set(false), 1500);
-    notify(`Copied proxy env (${addr})`);
+    notify(t("toast.copied_env", { addr }));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -278,7 +278,7 @@ export async function testGroupNodes(groupName: string) {
       ),
     );
     await refreshSnapshot();
-    notify("Latency test finished");
+    notify(t("toast.latency_done"));
   } finally {
     testingGroup.set(false);
   }
@@ -288,7 +288,7 @@ export async function importProfileInput(name: string, raw: string) {
   try {
     await HiclashCore.importProfile(name, raw);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify("Profile imported");
+    notify(t("toast.profile_imported"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -298,7 +298,7 @@ export async function activateProfile(id: string) {
   try {
     await HiclashCore.selectProfile(id);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify("Profile switched");
+    notify(t("toast.profile_switched"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -308,7 +308,7 @@ export async function refreshProfile(id: string) {
   try {
     await HiclashCore.updateProfile(id);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify("Profile updated");
+    notify(t("toast.profile_updated"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -318,7 +318,7 @@ export async function refreshAllProfiles() {
   try {
     const count = await HiclashCore.updateAllProfiles();
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify(`Updated ${count} subscription(s)`);
+    notify(t("toast.profiles_updated", { count: String(count) }));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -329,7 +329,7 @@ export async function saveConfigYaml(yaml: string) {
     await HiclashCore.applyConfigYaml(yaml);
     yamlEditorOpen.set(false);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify("config.yaml saved & reloaded");
+    notify(t("toast.config_saved"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -341,7 +341,7 @@ export async function probeCdnPool(sni?: string | null) {
   try {
     const raw = await HiclashCore.probePreferredHosts(sni ?? null);
     preferredHosts.set(JSON.parse(raw));
-    notify("TLS+SNI probe finished");
+    notify(t("toast.probe_done"));
   } finally {
     probingCdn.set(false);
   }
@@ -351,7 +351,7 @@ export async function applyCdnHost(host: string) {
   try {
     const count = await HiclashCore.applyCdnHost(host, null);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify(`Applied ${host} to ${count} node(s)`);
+    notify(t("toast.cdn_applied", { host, count: String(count) }));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -365,7 +365,7 @@ export async function expandCdnAuto() {
       .map((h) => h.host);
     const count = await HiclashCore.expandCdnNodes(JSON.stringify(top), null);
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify(`Expanded ${count} CDN-Auto nodes`);
+    notify(t("toast.cdn_expanded", { count: String(count) }));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -375,7 +375,7 @@ export async function restoreCdnBackup() {
   try {
     await HiclashCore.restoreCdnOriginal();
     await Promise.all([refreshSnapshot(), refreshAuxData()]);
-    notify("Restored original config");
+    notify(t("toast.cdn_restored"));
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));
   }
@@ -394,21 +394,24 @@ export function switchAppearance(pref: "system" | "light" | "dark") {
 export async function checkAllUpdates(quiet = false) {
   if (updateBusy()) return;
   updateBusy.set(true);
-  updateStatusMsg.set(quiet ? "" : "Checking updates...");
+  updateStatusMsg.set(quiet ? "" : t("toast.checking_updates"));
   try {
     const channel = updateChannel();
     const pkg = await checkForPackage({ locale: currentLang() });
     if (pkg) {
       packageUpdate.set(pkg);
-      updateStatusMsg.set(`OTA package v${pkg.version} (#${pkg.build}) available`);
+      updateStatusMsg.set(t("toast.ota_found", { version: pkg.version, build: String(pkg.build) }));
       return;
     }
-    const upd = await checkForUpdate({ channel, locale: currentLang() });
+    const upd = await checkForUpdate({
+      channel: channel === "stable" ? undefined : channel,
+      locale: currentLang(),
+    });
     appUpdate.set(upd);
     if (!upd && !quiet) {
-      updateStatusMsg.set("You are up to date");
+      updateStatusMsg.set(t("toast.up_to_date"));
     } else if (upd) {
-      updateStatusMsg.set(`App update v${upd.version} available`);
+      updateStatusMsg.set(t("toast.app_found", { version: upd.version }));
     }
   } catch (e) {
     if (!quiet) {
@@ -429,7 +432,7 @@ export async function downloadAndPrepareUpdate() {
         updateProgress.set(total ? Math.min(1, received / total) : 0);
       });
       packageReady.set(true);
-      updateStatusMsg.set("OTA package verified & ready to restart");
+      updateStatusMsg.set(t("toast.ota_ready_msg"));
       return;
     }
     const upd = appUpdate();
@@ -442,7 +445,7 @@ export async function downloadAndPrepareUpdate() {
       updateProgress.set(total ? Math.min(1, received / total) : 0);
     });
     appUpdateReady.set(true);
-    updateStatusMsg.set("App update verified & ready");
+    updateStatusMsg.set(t("toast.app_ready_msg"));
   } catch (e) {
     updateStatusMsg.set(e instanceof Error ? e.message : String(e));
   } finally {
@@ -459,7 +462,7 @@ export async function applyReadyUpdate(onQuit = false) {
     if (appUpdateReady()) {
       if (onQuit) {
         await installOnQuit();
-        notify("Update will install on quit");
+        notify(t("toast.install_on_quit"));
       } else {
         await installAndRestart();
       }
@@ -472,6 +475,6 @@ export async function applyReadyUpdate(onQuit = false) {
 export function getVersionSummary(): string {
   const sh = shellInfo();
   const pkg = runningPackage();
-  const base = sh.version ? `v${sh.version} (#${sh.build ?? 1})` : "Dev Build";
+  const base = sh.version ? `v${sh.version} (#${sh.build ?? 1})` : t("settings.dev_build");
   return pkg ? `${base} · OTA v${pkg.version} (#${pkg.build})` : `${base} · NSH ${sh.nshVersion}`;
 }
