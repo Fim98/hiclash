@@ -15,7 +15,6 @@ import trayIconSys from "./assets/tray-sysproxy.svg";
 import trayIconTun from "./assets/tray-tun.svg";
 import { Sidebar } from "./src/components/Sidebar";
 import { TrayPopover } from "./src/components/TrayPopover";
-import { CdnPage } from "./src/pages/CdnPage";
 import { ConnectionsPage } from "./src/pages/ConnectionsPage";
 import { LogsPage } from "./src/pages/LogsPage";
 import { OverviewPage } from "./src/pages/OverviewPage";
@@ -188,7 +187,6 @@ function MainApp() {
           <If when={activePage() === "overview"}><OverviewPage /></If>
           <If when={activePage() === "proxies"}><ProxiesPage /></If>
           <If when={activePage() === "profiles"}><ProfilesPage /></If>
-          <If when={activePage() === "cdn"}><CdnPage /></If>
           <If when={activePage() === "connections"}><ConnectionsPage /></If>
           <If when={activePage() === "logs"}><LogsPage /></If>
           <If when={activePage() === "settings"}><SettingsPage /></If>

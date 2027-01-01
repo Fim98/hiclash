@@ -106,7 +106,9 @@ export function ProfilesPage() {
                       class="flex-1 text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
                       style={{ numberOfLines: 1, letterSpacing: -0.2 }}
                     >
-                      {prof().name}
+                      {prof().id === "custom-nodes" && prof().name === "Custom Nodes"
+                        ? t("profiles.custom_group_name")
+                        : prof().name}
                     </Text>
                     <If
                       when={active()}

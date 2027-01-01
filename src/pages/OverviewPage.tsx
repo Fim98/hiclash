@@ -4,7 +4,6 @@ import brandIcon from "../../assets/icon.png";
 import {
   activePage,
   activeProfile,
-  cdnState,
   copiedEnv,
   copyProxyEnvCmd,
   formatBytes,
@@ -218,25 +217,6 @@ export function OverviewPage() {
               })}
             </Text>
             <ProgressBar percent={quotaPct()} class="mt-0.5" />
-          </Card>
-
-          <Card class="flex-1 gap-2">
-            <View class="flex-row items-center justify-between">
-              <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("nav.cdn")}</Text>
-              <Btn label={t("common.probe")} variant="ghost" size="sm" onPress={() => activePage.set("cdn")} />
-            </View>
-            <Text
-              class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
-              style={[TABULAR_NUMS, { numberOfLines: 1, letterSpacing: -0.2 }]}
-            >
-              {cdnState().applied_host ?? t("overview.cdn_not_applied")}
-            </Text>
-            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
-              {t("overview.cdn_summary", {
-                nodes: String(cdnState().eligible_nodes.length),
-                expanded: String(cdnState().expanded_count),
-              })}
-            </Text>
           </Card>
 
           <Card class="flex-1 gap-2">

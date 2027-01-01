@@ -86,6 +86,7 @@ impl MihomoManager {
                 http,
             };
             mgr.push_log("info", "hiclash native engine initialized");
+            let _ = mgr.sync_custom_nodes_profile(None, false);
             mgr
         })
     }
@@ -1026,29 +1027,69 @@ impl MihomoManager {
         }
     }
 
-    pub fn import_share_links(&self, raw: &str, custom_name: &str) -> Result<ProfileMeta, String> {
-        let nodes = share_parser::parse_many(raw);
-        if nodes.is_empty() {
-            return Err("No valid share links found".into());
-        }
-        let mut custom = storage::load_custom_nodes();
-        for n in &nodes {
-            if !custom.iter().any(|c| c.id == n.id) {
-                custom.push(n.clone());
-            }
-        }
-        let _ = storage::save_custom_nodes(&custom);
+    pub fn sync_custom_nodes_profile(
+        &self,
+        custom_name: Option<&str>,
+        reload_running: bool,
+    ) -> Result<Option<ProfileMeta>, String> {
+        const CUSTOM_PROFILE_ID: &str = "custom-nodes";
+        let custom = storage::load_custom_nodes();
+        let mut store = storage::load_profile_store();
 
-        let yaml_text = share_parser::synthesize_mihomo_yaml(&nodes);
-        let id = format!("nodes-{}", chrono::Utc::now().timestamp_millis());
-        let final_name = if custom_name.trim().is_empty() {
-            format!("Imported ({})", nodes.len())
-        } else {
-            custom_name.trim().to_string()
-        };
+        // Remove legacy per-import `nodes-*` profiles created by earlier builds.
+        let mut removed_active = false;
+        let legacy_ids: Vec<String> = store
+            .profiles
+            .iter()
+            .filter(|p| p.id.starts_with("nodes-") && p.url.is_none())
+            .map(|p| p.id.clone())
+            .collect();
+        for lid in &legacy_ids {
+            if store.active_id == *lid {
+                removed_active = true;
+            }
+            let _ = fs::remove_file(storage::profile_yaml_path(lid));
+            let _ = fs::remove_file(storage::profile_backup_path(lid));
+        }
+        store
+            .profiles
+            .retain(|p| !(p.id.starts_with("nodes-") && p.url.is_none()));
+
+        if custom.is_empty() {
+            if store.profiles.len() > 1 {
+                if store.active_id == CUSTOM_PROFILE_ID {
+                    removed_active = true;
+                }
+                store.profiles.retain(|p| p.id != CUSTOM_PROFILE_ID);
+                let _ = fs::remove_file(storage::profile_yaml_path(CUSTOM_PROFILE_ID));
+                let _ = fs::remove_file(storage::profile_backup_path(CUSTOM_PROFILE_ID));
+            }
+            if removed_active
+                && let Some(first) = store.profiles.first()
+            {
+                store.active_id = first.id.clone();
+            }
+            if !legacy_ids.is_empty() || removed_active {
+                let _ = storage::save_profile_store(&store);
+            }
+            return Ok(None);
+        }
+
+        let yaml_text = share_parser::synthesize_mihomo_yaml(&custom);
+        storage::write_bytes_atomic(&storage::profile_yaml_path(CUSTOM_PROFILE_ID), yaml_text.as_bytes())
+            .map_err(|e| format!("Failed to save custom nodes profile: {e}"))?;
         let (node_count, rule_count) = storage::count_nodes_and_rules(&yaml_text);
+
+        let existing_idx = store.profiles.iter().position(|p| p.id == CUSTOM_PROFILE_ID);
+        let final_name = custom_name
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| existing_idx.map(|i| store.profiles[i].name.clone()))
+            .unwrap_or_else(|| "Custom Nodes".to_string());
+
         let meta = ProfileMeta {
-            id: id.clone(),
+            id: CUSTOM_PROFILE_ID.to_string(),
             name: final_name,
             url: None,
             updated_at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
@@ -1059,14 +1100,56 @@ impl MihomoManager {
             total_quota: None,
             expire_ts: None,
         };
-        storage::write_bytes_atomic(&storage::profile_yaml_path(&id), yaml_text.as_bytes())
-            .map_err(|e| format!("Failed to save profile: {e}"))?;
-        let mut store = storage::load_profile_store();
-        store.active_id = id;
-        store.profiles.push(meta.clone());
+
+        if let Some(idx) = existing_idx {
+            store.profiles[idx] = meta.clone();
+        } else {
+            store.profiles.push(meta.clone());
+        }
+
+        if removed_active || !store.profiles.iter().any(|p| p.id == store.active_id) {
+            store.active_id = CUSTOM_PROFILE_ID.to_string();
+        }
+
         let _ = storage::save_profile_store(&store);
-        let _ = self.apply_config_yaml(&yaml_text);
-        Ok(meta)
+
+        if reload_running {
+            let active_yaml = fs::read_to_string(storage::profile_yaml_path(&store.active_id))
+                .unwrap_or_else(|_| yaml_text.clone());
+            let _ = self.apply_config_yaml(&active_yaml);
+        }
+
+        Ok(Some(meta))
+    }
+
+    pub fn import_share_links(&self, raw: &str, custom_name: &str) -> Result<ProfileMeta, String> {
+        let nodes = share_parser::parse_many(raw);
+        if nodes.is_empty() {
+            return Err("No valid share links found".into());
+        }
+        let mut custom = storage::load_custom_nodes();
+        for n in &nodes {
+            if let Some(existing) = custom.iter_mut().find(|c| {
+                c.id == n.id || (c.kind == n.kind && c.server == n.server && c.port == n.port && c.name == n.name)
+            }) {
+                *existing = n.clone();
+            } else {
+                custom.push(n.clone());
+            }
+        }
+        storage::save_custom_nodes(&custom).map_err(|e| format!("Failed to save custom nodes: {e}"))?;
+
+        let label = (!custom_name.trim().is_empty()).then_some(custom_name.trim());
+        self.sync_custom_nodes_profile(label, true)?
+            .ok_or_else(|| "Failed to sync custom nodes group".to_string())
+    }
+
+    pub fn delete_custom_node(&self, id: &str) -> Result<(), String> {
+        let mut nodes = storage::load_custom_nodes();
+        nodes.retain(|n| n.id != id);
+        storage::save_custom_nodes(&nodes).map_err(|e| e.to_string())?;
+        let _ = self.sync_custom_nodes_profile(None, true);
+        Ok(())
     }
 
     pub fn select_profile(&self, id: &str) -> Result<(), String> {

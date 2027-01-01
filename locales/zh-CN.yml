@@ -83,6 +83,7 @@ profiles:
   local_config: 本地配置
   summary: "%{nodes} 个节点 · %{rules} 条规则"
   custom_nodes: 自建节点 (%{count})
+  custom_group_name: 自建节点
   custom_nodes_hint: 启动时自动注入内核
   custom_nodes_empty: 暂无自建节点
 cdn:
