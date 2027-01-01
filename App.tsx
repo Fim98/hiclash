@@ -43,11 +43,11 @@ function positionAtIcon(icon: Bounds, size: Size): Point {
     p.y >= b.origin.y &&
     p.y < b.origin.y + b.size.height;
   const display = displays().find((d) => inside(d.bounds, icon.origin)) ?? displays()[0];
-  if (!display) return { x: icon.origin.x, y: icon.origin.y + icon.size.height + 4 };
+  if (!display) return { x: icon.origin.x, y: icon.origin.y + icon.size.height + 6 };
   const area = display.visibleBounds;
   const below = icon.origin.y < area.origin.y + area.size.height / 2;
   const x = icon.origin.x + (icon.size.width - size.width) / 2;
-  const y = below ? icon.origin.y + icon.size.height + 4 : icon.origin.y - size.height - 4;
+  const y = below ? icon.origin.y + icon.size.height + 6 : icon.origin.y - size.height - 6;
   const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
   return {
     x: clamp(x, area.origin.x, area.origin.x + area.size.width - size.width),
@@ -58,7 +58,7 @@ function positionAtIcon(icon: Bounds, size: Size): Point {
 function openTrayPopover(bounds: Bounds | null) {
   const existing = Window.get("tray-panel");
   if (existing && existing.state()?.visible) {
-    existing.hide();
+    existing.close();
     return;
   }
   popoverRoute.set("home");
@@ -70,8 +70,9 @@ function openTrayPopover(bounds: Bounds | null) {
     defaultSize: size,
     defaultPosition: pos,
     sizeToContent: "height",
-    backdrop: "popover",
+    backdrop: "none",
     transparent: true,
+    shadow: true,
     closeOnBlur: true,
     closeOnEscape: true,
     resizable: false,

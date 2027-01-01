@@ -1,4 +1,4 @@
-import { effect, Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { HiclashCore } from "hiclash-native";
@@ -27,20 +27,10 @@ import {
 } from "../store/appStore";
 import { Btn, Card, PageHeader, Pill, ProgressBar, Segmented, SwitchRow } from "../ui/primitives";
 
-const portInput = signal("7890");
-let syncedPortOnce = false;
+const portDraft = signal<string | null>(null);
+const currentPort = () => portDraft() ?? (snapshot().listen_addr.split(":").pop() || "7890");
 
 export function SettingsPage() {
-  effect(() => {
-    const addr = snapshot().listen_addr;
-    if (!syncedPortOnce && addr.includes(":")) {
-      const p = addr.split(":").pop();
-      if (p) {
-        portInput.set(p);
-        syncedPortOnce = true;
-      }
-    }
-  });
   return (
     <Scroll class="flex-1">
       <View class="gap-3.5 px-6 pb-6">
@@ -127,18 +117,19 @@ export function SettingsPage() {
               </View>
               <View class="flex-row items-center gap-1.5">
                 <Input
-                  value={portInput()}
-                  onChange={(e) => portInput.set(e.value)}
+                  value={currentPort()}
+                  onChange={(e) => portDraft.set(e.value)}
                   class="h-7 w-20 rounded-lg border border-zinc-900/12 bg-zinc-50 px-2 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
                 />
                 <Btn
                   label={t("common.apply")}
                   size="sm"
                   onPress={() => {
-                    const p = Number(portInput());
+                    const p = Number(currentPort());
                     if (!Number.isInteger(p) || p < 1 || p > 65535) return notify("Invalid port");
                     void HiclashCore.setMixedPort(p)
                       .then((addr) => {
+                        portDraft.set(null);
                         notify(`Mixed port -> ${addr}`);
                         return refreshSnapshot();
                       })
