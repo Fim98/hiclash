@@ -2,7 +2,7 @@ import { Scroll, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import { HiclashCore } from "hiclash-native";
 import { logFilter, refreshSnapshot, snapshot } from "../store/appStore";
-import { Btn, PageHeader, Pill, Segmented } from "../ui/primitives";
+import { Btn, PageHeader, Pill, Segmented, SQUIRCLE, TABULAR_NUMS } from "../ui/primitives";
 
 export function LogsPage() {
   const filtered = () => {
@@ -20,10 +20,10 @@ export function LogsPage() {
             <View class="w-56">
               <Segmented
                 items={[
-                  { id: "all", label: "ALL" },
-                  { id: "info", label: "INFO" },
-                  { id: "warn", label: "WARN" },
-                  { id: "error", label: "ERR" },
+                  { id: "all", label: "All" },
+                  { id: "info", label: "Info" },
+                  { id: "warn", label: "Warn" },
+                  { id: "error", label: "Error" },
                 ]}
                 value={logFilter()}
                 onSelect={(v) => logFilter.set(v as "all" | "info" | "warn" | "error")}
@@ -40,17 +40,22 @@ export function LogsPage() {
         }
       />
 
-      <Scroll class="flex-1 rounded-xl border border-zinc-900/10 bg-[#F7F8FC] p-3 dark:border-white/10 dark:bg-[#101218]">
-        <View class="gap-1.5">
+      <Scroll
+        class="flex-1 rounded-2xl border border-zinc-900/7 bg-[#F6F7FB] p-3.5 dark:border-white/8 dark:bg-[#191C26]"
+        style={SQUIRCLE}
+      >
+        <View class="gap-1">
           <Each of={filtered()} key={(l) => l.id}>
             {(entry) => (
-              <View class="flex-row items-start gap-2.5 rounded-lg px-2 py-1">
-                <Text class="w-16 text-[11px] text-zinc-500">{entry().time}</Text>
+              <View class="flex-row items-center gap-2.5 border-b border-zinc-900/5 px-1.5 py-1.5 dark:border-white/5">
+                <Text class="w-16 text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
+                  {entry().time}
+                </Text>
                 <Pill
                   label={entry().level.toUpperCase()}
                   tone={entry().level === "error" ? "rose" : entry().level === "warn" ? "amber" : "green"}
                 />
-                <Text class="flex-1 text-[11.5px] text-zinc-800 dark:text-zinc-200">{entry().message}</Text>
+                <Text class="flex-1 text-[12px] text-zinc-800 dark:text-zinc-200">{entry().message}</Text>
               </View>
             )}
           </Each>

@@ -10,7 +10,13 @@ import {
   testingGroup,
   testGroupNodes,
 } from "../store/appStore";
-import { Btn, DelayPill, PageHeader, Pill } from "../ui/primitives";
+import {
+  Btn,
+  DelayPill,
+  INTERACTIVE_TRANSITION,
+  PageHeader,
+  SQUIRCLE,
+} from "../ui/primitives";
 
 export function ProxiesPage() {
   const currentGroup = () =>
@@ -41,10 +47,10 @@ export function ProxiesPage() {
               value={nodeSearch()}
               onChange={(e) => nodeSearch.set(e.value)}
               placeholder="Search node..."
-              class="h-8 w-40 rounded-lg border border-zinc-900/12 bg-white px-2.5 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+              class="h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
             />
             <Btn
-              label={nodeSort() === "delay" ? "Latency Sort ✓" : "Default Sort"}
+              label={nodeSort() === "delay" ? "Sorted by Latency" : "Default Order"}
               onPress={() => nodeSort.set(nodeSort() === "delay" ? "default" : "delay")}
             />
             <Btn
@@ -61,7 +67,7 @@ export function ProxiesPage() {
       />
 
       {/* Group Tabs */}
-      <Scroll horizontal class="mb-3 max-h-10">
+      <Scroll horizontal class="mb-3.5 max-h-10">
         <View class="flex-row gap-2">
           <Each of={snapshot().groups} key={(g) => g.name}>
             {(grp) => {
@@ -69,20 +75,23 @@ export function ProxiesPage() {
               return (
                 <Button
                   onPress={() => selectedGroup.set(grp().name)}
-                  class={`flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5 ${
+                  class={`flex-row items-center gap-1.5 rounded-[10px] border px-3 py-1.5 ${
                     active()
-                      ? "border-[#6C4DFF] bg-[#6C4DFF]/12 dark:bg-[#8E75FF]/18"
-                      : "border-zinc-900/10 bg-zinc-100 dark:border-white/10 dark:bg-[#1B1E28]"
+                      ? "border-[#6C4DFF]/50 bg-[#6C4DFF]/10 dark:border-[#8E75FF]/50 dark:bg-[#8E75FF]/16"
+                      : "border-zinc-900/7 bg-[#F6F7FB] hover:bg-zinc-200/60 dark:border-white/8 dark:bg-[#191C26] dark:hover:bg-[#222635]"
                   }`}
+                  style={[SQUIRCLE, INTERACTIVE_TRANSITION]}
                 >
                   <Text
-                    class={`text-xs font-semibold ${
-                      active() ? "text-[#6C4DFF] dark:text-[#A491FF]" : "text-zinc-700 dark:text-zinc-300"
+                    class={`text-[12.5px] font-semibold ${
+                      active() ? "text-[#6C4DFF] dark:text-[#A491FF]" : "text-zinc-800 dark:text-zinc-200"
                     }`}
                   >
                     {grp().name}
                   </Text>
-                  <Pill label={grp().group_type} />
+                  <Text class="text-[11.5px] text-zinc-400 dark:text-zinc-500">
+                    {grp().group_type}
+                  </Text>
                 </Button>
               );
             }}
@@ -96,7 +105,7 @@ export function ProxiesPage() {
           when={filteredNodes().length > 0}
           else={
             <View class="items-center justify-center py-16">
-              <Text class="text-xs text-zinc-500 dark:text-zinc-400">
+              <Text class="text-[12.5px] text-zinc-500 dark:text-zinc-400">
                 {snapshot().running ? "No matching nodes in this group" : "Start core to load proxy groups"}
               </Text>
             </View>
@@ -112,22 +121,28 @@ export function ProxiesPage() {
                       const g = currentGroup();
                       if (g) void switchProxyNode(g.name, node().name);
                     }}
-                    class={`w-56 gap-2 rounded-xl border p-3 ${
+                    class={`w-56 gap-2 rounded-[14px] border p-3.5 active:scale-[0.99] ${
                       isSel()
-                        ? "border-[#6C4DFF] bg-[#6C4DFF]/10 dark:bg-[#8E75FF]/16"
-                        : "border-zinc-900/10 bg-zinc-100/80 hover:bg-zinc-200/70 dark:border-white/10 dark:bg-[#1B1E28]"
+                        ? "border-[#6C4DFF]/60 bg-[#6C4DFF]/8 dark:border-[#8E75FF]/60 dark:bg-[#8E75FF]/14"
+                        : "border-zinc-900/7 bg-[#F6F7FB] hover:bg-zinc-200/55 dark:border-white/8 dark:bg-[#191C26] dark:hover:bg-[#212533]"
                     }`}
+                    style={[SQUIRCLE, INTERACTIVE_TRANSITION]}
                   >
                     <View class="flex-row items-center justify-between gap-2">
-                      <Text class="flex-1 text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+                      <Text
+                        class={`flex-1 text-[12.5px] font-semibold ${
+                          isSel() ? "text-[#6C4DFF] dark:text-[#A491FF]" : "text-zinc-900 dark:text-zinc-100"
+                        }`}
+                        style={{ numberOfLines: 1 }}
+                      >
                         {node().name}
                       </Text>
                       <If when={isSel()}>
-                        <Pill label="Active" tone="accent" />
+                        <View class="h-2 w-2 rounded-full bg-[#6C4DFF] dark:bg-[#A491FF]" />
                       </If>
                     </View>
                     <View class="flex-row items-center justify-between">
-                      <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">{node().kind}</Text>
+                      <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">{node().kind}</Text>
                       <DelayPill ms={node().delay_ms} />
                     </View>
                   </Button>

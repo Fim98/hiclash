@@ -1,3 +1,8 @@
+## hiclash v2.0.3
+
+- Refined UI architecture and visual craft using native macOS sidebar vibrancy, continuous squircle curves, hairline-divided row groups (eliminating nested card cages), tabular numerals (`tabular-nums`), and calibrated `160ms` ease-out transitions.
+- Replaced decorative status/count capsule clutter with clean typographic hierarchy across Overview, Proxies, Profiles, CDN, Connections, Rules, Settings, and Tray Popover.
+
 ## hiclash v2.0.2
 
 - Replaced square popup backdrop on `TrayPopover` with a transparent shadowed popup window hosting a `14px` rounded, `NSVisualEffectView` (`popover`) blurred container and hairline border for native macOS rounded corners.

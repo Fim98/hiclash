@@ -166,14 +166,14 @@ function MainApp() {
   const rightInset = () => Math.max(18, win.titleBar().right + 12);
 
   return (
-    <View class="flex-1 flex-row bg-white dark:bg-[#14161D]">
+    <View class="flex-1 flex-row bg-transparent">
       <Sidebar />
 
-      <View class="relative flex-1 bg-white dark:bg-[#14161D]">
+      <View class="relative flex-1 bg-white dark:bg-[#11131A]">
         {/* Invisible top drag bar with floating Quick Panel button */}
         <View
           desktop={{ windowDrag: true }}
-          class="h-10 flex-row items-center justify-end px-4"
+          class="h-11 flex-row items-center justify-end px-4"
           style={{ paddingRight: rightInset() }}
         >
           <Btn

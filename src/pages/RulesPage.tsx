@@ -1,7 +1,7 @@
 import { Scroll, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import { ruleFilter, snapshot } from "../store/appStore";
-import { PageHeader, Pill, Segmented } from "../ui/primitives";
+import { Card, PageHeader, Segmented, TABULAR_NUMS } from "../ui/primitives";
 
 export function RulesPage() {
   const filtered = () => {
@@ -18,10 +18,10 @@ export function RulesPage() {
           <View class="w-80">
             <Segmented
               items={[
-                { id: "all", label: "ALL" },
-                { id: "GEOSITE", label: "GEOSITE" },
-                { id: "DOMAIN-SUFFIX", label: "DOMAIN" },
-                { id: "GEOIP", label: "GEOIP" },
+                { id: "all", label: "All" },
+                { id: "GEOSITE", label: "Geosite" },
+                { id: "DOMAIN-SUFFIX", label: "Domain" },
+                { id: "GEOIP", label: "GeoIP" },
               ]}
               value={ruleFilter()}
               onSelect={(v) => ruleFilter.set(v)}
@@ -31,22 +31,34 @@ export function RulesPage() {
       />
 
       <Scroll class="flex-1">
-        <View class="gap-1.5 pb-4">
+        <Card class="gap-0 py-1">
           <Each of={filtered()} key={(r) => r.index}>
             {(rule) => (
-              <View class="flex-row items-center justify-between gap-3 rounded-xl border border-zinc-900/8 bg-zinc-100/80 px-3.5 py-2 dark:border-white/8 dark:bg-[#1B1E28]">
-                <View class="flex-1 flex-row items-center gap-2.5">
-                  <Text class="w-8 text-[11px] text-zinc-500">{`#${rule().index}`}</Text>
-                  <Pill label={rule().rule_type} />
-                  <Text class="flex-1 text-xs font-medium text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+              <View class="flex-row items-center justify-between gap-3 border-b border-zinc-900/6 py-2 dark:border-white/7">
+                <View class="flex-1 flex-row items-center gap-3">
+                  <Text class="w-9 text-[11.5px] text-zinc-400 dark:text-zinc-500" style={TABULAR_NUMS}>
+                    {`#${rule().index}`}
+                  </Text>
+                  <Text class="w-28 text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                    {rule().rule_type}
+                  </Text>
+                  <Text class="flex-1 text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
                     {rule().payload || "*"}
                   </Text>
                 </View>
-                <Pill label={rule().target} tone={rule().target === "DIRECT" ? "green" : "accent"} />
+                <Text
+                  class={`text-[12px] font-semibold ${
+                    rule().target === "DIRECT"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-[#6C4DFF] dark:text-[#A491FF]"
+                  }`}
+                >
+                  {rule().target}
+                </Text>
               </View>
             )}
           </Each>
-        </View>
+        </Card>
       </Scroll>
     </View>
   );

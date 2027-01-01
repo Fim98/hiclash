@@ -25,7 +25,16 @@ import {
   updateProgress,
   updateStatusMsg,
 } from "../store/appStore";
-import { Btn, Card, PageHeader, Pill, ProgressBar, Segmented, SwitchRow } from "../ui/primitives";
+import {
+  Btn,
+  Card,
+  PageHeader,
+  ProgressBar,
+  Segmented,
+  SQUIRCLE,
+  SwitchRow,
+  TABULAR_NUMS,
+} from "../ui/primitives";
 
 const portDraft = signal<string | null>(null);
 const currentPort = () => portDraft() ?? (snapshot().listen_addr.split(":").pop() || "7890");
@@ -46,11 +55,11 @@ export function SettingsPage() {
         />
 
         {/* Dual-Layer Updater Card (OTA .nshpkg/.nshpatch + App Binary zstd diff) */}
-        <Card class="gap-3 border-[#6C4DFF]/30 bg-[#6C4DFF]/8 dark:border-[#8E75FF]/35 dark:bg-[#8E75FF]/12">
+        <Card class="gap-3 border-[#6C4DFF]/25 bg-[#6C4DFF]/6 dark:border-[#8E75FF]/30 dark:bg-[#8E75FF]/10">
           <View class="flex-row items-center justify-between gap-2">
-            <View class="flex-row items-center gap-2">
-              <Text class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Dual-Layer Updater</Text>
-              <Pill label="Ed25519 Signed" tone="accent" />
+            <View class="flex-row items-baseline gap-2.5">
+              <Text class="text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100">Dual-Layer Updater</Text>
+              <Text class="text-[11.5px] font-medium text-[#6C4DFF] dark:text-[#A491FF]">Ed25519 Signed</Text>
             </View>
             <View class="w-48">
               <Segmented
@@ -65,8 +74,8 @@ export function SettingsPage() {
             </View>
           </View>
 
-          <Text class="text-xs text-zinc-600 dark:text-zinc-300">
-            {updateStatusMsg() || "OTA TSX patches (.nshpatch) & full binary zstd deltas supported via nsh/updater."}
+          <Text class="text-[12px] text-zinc-600 dark:text-zinc-300" style={TABULAR_NUMS}>
+            {updateStatusMsg() || "Automatic binary deltas and UI patch updates."}
           </Text>
 
           <If when={updateBusy() && updateProgress() > 0}>
@@ -100,26 +109,31 @@ export function SettingsPage() {
           </View>
         </Card>
 
-        {/* System & Port Settings */}
-        <View class="flex-row gap-3">
-          <Card class="flex-1 gap-3">
-            <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">System & Network</Text>
+        {/* System & Preferences (hairline-divided rows, zero nested card cages) */}
+        <View class="flex-row gap-3.5">
+          <Card class="flex-1 gap-1">
+            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">System & Network</Text>
             <SwitchRow
               title={t("common.launch_login")}
               subtitle="Start automatically when signing in"
               checked={launchAtLogin()}
               onChange={() => void toggleLaunchAtLogin()}
             />
-            <View class="flex-row items-center justify-between gap-2 rounded-xl border border-zinc-900/8 bg-white px-3 py-2 dark:border-white/8 dark:bg-[#14161D]">
+            <View class="flex-row items-center justify-between gap-2 border-t border-zinc-900/6 py-2.5 dark:border-white/7">
               <View class="gap-0.5">
-                <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{t("common.mixed_port")}</Text>
-                <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">{`Current: ${snapshot().listen_addr}`}</Text>
+                <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">
+                  {t("common.mixed_port")}
+                </Text>
+                <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
+                  {`Current: ${snapshot().listen_addr}`}
+                </Text>
               </View>
               <View class="flex-row items-center gap-1.5">
                 <Input
                   value={currentPort()}
                   onChange={(e) => portDraft.set(e.value)}
-                  class="h-7 w-20 rounded-lg border border-zinc-900/12 bg-zinc-50 px-2 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+                  class="h-7 w-20 rounded-lg border border-zinc-900/12 bg-white px-2 text-[12px] dark:border-white/12 dark:bg-[#11131A]"
+                  style={[SQUIRCLE, TABULAR_NUMS]}
                 />
                 <Btn
                   label={t("common.apply")}
@@ -140,9 +154,9 @@ export function SettingsPage() {
             </View>
           </Card>
 
-          <Card class="flex-1 gap-3">
-            <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Preferences</Text>
-            <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
+          <Card class="flex-1 gap-1">
+            <Text class="mb-1 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">Preferences</Text>
+            <View class="flex-row items-center justify-between py-2">
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Appearance</Text>
               <View class="w-44">
                 <Segmented
@@ -156,7 +170,7 @@ export function SettingsPage() {
                 />
               </View>
             </View>
-            <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
+            <View class="flex-row items-center justify-between border-t border-zinc-900/6 py-2 dark:border-white/7">
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Language</Text>
               <View class="w-36">
                 <Segmented
@@ -169,7 +183,7 @@ export function SettingsPage() {
                 />
               </View>
             </View>
-            <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
+            <View class="flex-row items-center justify-between border-t border-zinc-900/6 py-2.5 dark:border-white/7">
               <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">Traffic Counter</Text>
               <Btn
                 label="Reset"

@@ -16,7 +16,7 @@ import {
   yamlDraft,
   yamlEditorOpen,
 } from "../store/appStore";
-import { Btn, Card, PageHeader, Pill, ProgressBar } from "../ui/primitives";
+import { Btn, Card, PageHeader, ProgressBar, SQUIRCLE, TABULAR_NUMS } from "../ui/primitives";
 
 const importText = signal("");
 const importName = signal("");
@@ -45,13 +45,13 @@ export function ProfilesPage() {
             value={importName()}
             onChange={(e) => importName.set(e.value)}
             placeholder="Name (optional)"
-            class="h-9 w-36 rounded-lg border border-zinc-900/12 bg-white px-2.5 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+            class="h-9 w-36 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
           />
           <Input
             value={importText()}
             onChange={(e) => importText.set(e.value)}
             placeholder="Paste subscription URL or share links..."
-            class="h-9 flex-1 rounded-lg border border-zinc-900/12 bg-white px-2.5 text-xs dark:border-white/12 dark:bg-[#1B1E28]"
+            class="h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
           />
           <Btn
             label={t("common.import")}
@@ -71,7 +71,7 @@ export function ProfilesPage() {
         <If when={yamlEditorOpen()}>
           <Card class="gap-2.5">
             <View class="flex-row items-center justify-between">
-              <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">config.yaml</Text>
+              <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">config.yaml</Text>
               <View class="flex-row gap-2">
                 <Btn label={t("common.cancel")} size="sm" onPress={() => yamlEditorOpen.set(false)} />
                 <Btn label={t("common.save")} size="sm" variant="primary" onPress={() => void saveConfigYaml(yamlDraft())} />
@@ -81,13 +81,14 @@ export function ProfilesPage() {
               multiline
               value={yamlDraft()}
               onChange={(e) => yamlDraft.set(e.value)}
-              class="h-64 rounded-xl border border-zinc-900/10 bg-white p-3 text-xs dark:border-white/10 dark:bg-[#14161D]"
+              class="h-64 rounded-xl border border-zinc-900/8 bg-white p-3 text-[12px] dark:border-white/8 dark:bg-[#11131A]"
+              style={SQUIRCLE}
             />
           </Card>
         </If>
 
         {/* Profile Cards */}
-        <View class="flex-row flex-wrap gap-3">
+        <View class="flex-row flex-wrap gap-3.5">
           <Each of={snapshot().profiles} key={(p) => p.id}>
             {(prof) => {
               const active = () => prof().id === snapshot().active_profile_id;
@@ -98,25 +99,31 @@ export function ProfilesPage() {
               };
               return (
                 <Card
-                  class={`w-72 gap-2.5 ${active() ? "border-[#6C4DFF] bg-[#6C4DFF]/8" : ""}`}
+                  class={`w-72 gap-2.5 ${active() ? "border-[#6C4DFF]/55 bg-[#6C4DFF]/6 dark:border-[#8E75FF]/55 dark:bg-[#8E75FF]/10" : ""}`}
                 >
                   <View class="flex-row items-center justify-between gap-2">
-                    <Text class="flex-1 text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100" style={{ numberOfLines: 1 }}>
+                    <Text
+                      class="flex-1 text-[13.5px] font-bold text-zinc-900 dark:text-zinc-100"
+                      style={{ numberOfLines: 1, letterSpacing: -0.2 }}
+                    >
                       {prof().name}
                     </Text>
                     <If
                       when={active()}
                       else={<Btn label="Activate" size="sm" onPress={() => void activateProfile(prof().id)} />}
                     >
-                      <Pill label="Active" tone="accent" />
+                      <View class="flex-row items-center gap-1.5">
+                        <View class="h-1.5 w-1.5 rounded-full bg-[#6C4DFF] dark:bg-[#A491FF]" />
+                        <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">Active</Text>
+                      </View>
                     </If>
                   </View>
-                  <Text class="text-[11px] text-zinc-500 dark:text-zinc-400" style={{ numberOfLines: 1 }}>
+                  <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={{ numberOfLines: 1 }}>
                     {prof().url ?? "Local configuration"}
                   </Text>
                   <ProgressBar percent={pct()} />
-                  <View class="flex-row items-center justify-between">
-                    <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <View class="flex-row items-center justify-between pt-0.5">
+                    <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
                       {`${prof().node_count} nodes · ${prof().rule_count} rules`}
                     </Text>
                     <View class="flex-row items-center gap-1.5">
@@ -124,6 +131,7 @@ export function ProfilesPage() {
                         <Btn
                           label={t("common.refresh")}
                           size="sm"
+                          variant="ghost"
                           onPress={() => void refreshProfile(prof().id)}
                         />
                       </If>
@@ -147,25 +155,25 @@ export function ProfilesPage() {
           </Each>
         </View>
 
-        {/* Custom Direct Nodes */}
-        <Card class="gap-2">
-          <View class="flex-row items-center justify-between">
-            <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+        {/* Custom Direct Nodes (hairline-divided inside card, zero nested boxes) */}
+        <Card class="gap-1">
+          <View class="mb-1 flex-row items-center justify-between">
+            <Text class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100" style={TABULAR_NUMS}>
               {`Custom Nodes (${customNodes().length})`}
             </Text>
-            <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">Injected automatically on launch</Text>
+            <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400">Injected automatically on launch</Text>
           </View>
           <If
             when={customNodes().length > 0}
-            else={<Text class="py-2 text-xs text-zinc-500 dark:text-zinc-400">No saved custom nodes yet</Text>}
+            else={<Text class="py-2 text-[12px] text-zinc-500 dark:text-zinc-400">No saved custom nodes yet</Text>}
           >
-            <View class="gap-1.5">
+            <View>
               <Each of={customNodes()} key={(n) => n.id}>
                 {(node) => (
-                  <View class="flex-row items-center justify-between rounded-xl border border-zinc-900/8 bg-white px-3 py-2 dark:border-white/8 dark:bg-[#14161D]">
+                  <View class="flex-row items-center justify-between border-t border-zinc-900/6 py-2.5 dark:border-white/7">
                     <View class="gap-0.5">
-                      <Text class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{node().name}</Text>
-                      <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{node().name}</Text>
+                      <Text class="text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
                         {`${node().kind.toUpperCase()} · ${node().server}:${node().port}`}
                       </Text>
                     </View>
