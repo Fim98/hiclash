@@ -175,8 +175,13 @@ impl MihomoManager {
     }
 
     fn pick_available_port(&self, preferred: u16, bind_host: &str) -> Result<(u16, bool), String> {
-        if system_proxy::is_port_available(preferred, bind_host) {
-            return Ok((preferred, false));
+        for attempt in 0..6 {
+            if system_proxy::is_port_available(preferred, bind_host) {
+                return Ok((preferred, false));
+            }
+            if attempt < 5 {
+                std::thread::sleep(Duration::from_millis(120));
+            }
         }
         for candidate in [17890, 17891, 17892, system_proxy::pick_ephemeral_port()] {
             if candidate != preferred && system_proxy::is_port_available(candidate, bind_host) {
@@ -697,12 +702,39 @@ impl MihomoManager {
     }
 
     pub fn set_system_proxy(&self, enable: bool) -> Result<String, String> {
-        let port = self.inner.lock().map(|g| g.mixed_port).unwrap_or(7890);
+        let is_running = self.inner.lock().map(|g| g.running).unwrap_or(false);
+        if enable && !is_running {
+            self.start()?;
+        }
+        let (port, tun_enabled) = self
+            .inner
+            .lock()
+            .map(|g| (g.mixed_port, g.tun_enabled))
+            .unwrap_or((7890, false));
         let msg = system_proxy::set_system_proxy(enable, "127.0.0.1", port)?;
+        let ext_tun = if enable && !tun_enabled {
+            system_proxy::detect_external_tun_route()
+        } else {
+            None
+        };
         if let Ok(mut g) = self.inner.lock() {
             g.system_proxy = enable;
+            if let Some(ref iface) = ext_tun {
+                g.last_error = Some(format!(
+                    "Detected active external VPN/TUN ({iface}); quit Clash Verge or disable its TUN mode to avoid routing conflict."
+                ));
+            } else if enable {
+                g.last_error = None;
+            }
         }
         self.push_log("info", &msg);
+        if let Some(iface) = ext_tun {
+            let warn = format!(
+                "Warning: {iface} is capturing system routes (e.g. Clash Verge TUN)"
+            );
+            self.push_log("warn", &warn);
+            return Ok(format!("{msg} · Note: {iface} active"));
+        }
         Ok(msg)
     }
 

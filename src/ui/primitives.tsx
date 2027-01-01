@@ -187,6 +187,7 @@ export function SwitchRow(props: {
         </If>
       </View>
       <Switch
+        accessibilityLabel={props.title}
         checked={props.checked}
         onChange={props.onChange}
         trackClass={`h-[18px] w-[32px] rounded-full p-[2px] bg-zinc-300/90 dark:bg-white/18 ${
