@@ -1,3 +1,7 @@
+## hiclash v2.0.10
+
+- Removed the redundant native `NSMenu` from `Tray.set` to match original `hiclash` behavior and avoid macOS Liquid Glass low-contrast menu rendering over dark menu bars/windows; tray interaction now uses the rounded `TrayPopover`.
+
 ## hiclash v2.0.9
 
 - Removed CDN Optimizer from the sidebar, Overview summary cards, and tray popover.

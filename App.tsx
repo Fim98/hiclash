@@ -29,8 +29,6 @@ import {
   popoverRoute,
   snapshot,
   toastText,
-  toggleCoreRunning,
-  toggleSystemProxy,
 } from "./src/store/appStore";
 import { Btn } from "./src/ui/primitives";
 
@@ -144,20 +142,6 @@ function MainApp() {
       icon,
       tooltip: tip,
       onClick: (e) => openTrayPopover(e.bounds),
-      menu: [
-        { label: t("common.main_window"), onSelect: () => win.focus() },
-        {
-          label: s.running ? t("common.stop") : t("common.start"),
-          onSelect: () => void toggleCoreRunning(),
-        },
-        {
-          label: t("status.sys_proxy"),
-          checked: s.system_proxy,
-          onSelect: () => void toggleSystemProxy(),
-        },
-        { type: "separator" },
-        { role: "quit" },
-      ],
     });
   });
 
