@@ -265,7 +265,17 @@ export async function testGroupNodes(groupName: string) {
   testingGroup.set(true);
   try {
     await Promise.allSettled(
-      grp.all.slice(0, 24).map((name) => HiclashCore.testNodeDelay(name)),
+      grp.all.slice(0, 24).map((name) =>
+        HiclashCore.testNodeDelay(name).then((ms) => {
+          const cur = snapshot();
+          snapshot.set({
+            ...cur,
+            proxies: cur.proxies.map((p) =>
+              p.name === name ? { ...p, delay_ms: ms } : p,
+            ),
+          });
+        }),
+      ),
     );
     await refreshSnapshot();
     notify("Latency test finished");

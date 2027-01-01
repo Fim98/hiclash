@@ -1,3 +1,8 @@
+## hiclash v2.0.5
+
+- Fixed reactive prop capture in `DelayPill`, `Btn`, `Pill`, and `ProgressBar` so node latencies, button states, and progress bars update live in place without switching tabs.
+- Streamed latency results into `snapshot().proxies` as each node probe resolves during `testGroupNodes` for instant feedback.
+
 ## hiclash v2.0.4
 
 - Fixed macOS `set_system_proxy` to detect the primary active network service (`route -n get default`), explicitly enable `-setwebproxystate` / `-setsecurewebproxystate` / `-setsocksfirewallproxystate on`, and verify applied proxy state.
