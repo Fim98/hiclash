@@ -1,8 +1,8 @@
 {
   "name": "hiclash",
   "id": "com.fimzen.hiclash",
-  "version": "2.0.0",
-  "build": 1,
+  "version": "2.0.1",
+  "build": 2,
   "icon": {
     "macos": "assets/icon-macos.png",
     "windows": "assets/icon.png",

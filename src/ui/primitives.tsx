@@ -1,5 +1,6 @@
 import { Text, View, type JSX, type ViewProps } from "nsh";
 import { Button, Switch } from "nsh/base";
+import { Icon, type IconName } from "./icons";
 
 export function Card(props: { class?: string; children?: JSX.Element } & Partial<ViewProps>) {
   return (
@@ -14,34 +15,73 @@ export function Card(props: { class?: string; children?: JSX.Element } & Partial
 
 export function Btn(props: {
   label: string;
-  variant?: "default" | "primary" | "danger";
+  icon?: IconName;
+  variant?: "default" | "primary" | "danger" | "ghost";
   size?: "sm" | "md";
   disabled?: boolean;
   onPress: () => void;
   class?: string;
 }) {
   const variant = props.variant ?? "default";
-  const sizeCls = props.size === "sm" ? "h-7 px-2.5 text-xs rounded-lg" : "h-8 px-3 text-xs rounded-lg";
+  const sizeCls = props.size === "sm" ? "h-[26px] px-2.5 text-[11.5px] rounded-md" : "h-8 px-3 text-xs rounded-lg";
   const colorCls =
     variant === "primary"
       ? "bg-[#6C4DFF] dark:bg-[#8E75FF]"
       : variant === "danger"
       ? "bg-rose-500/15 border border-rose-500/30"
-      : "bg-white dark:bg-[#232734] border border-zinc-900/12 dark:border-white/12";
+      : variant === "ghost"
+      ? "bg-transparent hover:bg-zinc-900/6 dark:hover:bg-white/10"
+      : "bg-white dark:bg-[#232734] border border-zinc-900/10 dark:border-white/10";
   const textCls =
     variant === "primary"
       ? "text-white font-semibold"
       : variant === "danger"
       ? "text-rose-500 font-semibold"
-      : "text-zinc-900 dark:text-zinc-100 font-medium";
+      : "text-zinc-800 dark:text-zinc-100 font-medium";
 
   return (
     <Button
       disabled={props.disabled}
       onPress={props.onPress}
-      class={`items-center justify-center active:scale-[0.97] disabled:opacity-50 ${sizeCls} ${colorCls} ${props.class ?? ""}`}
+      class={`flex-row items-center justify-center gap-1.5 active:scale-[0.97] disabled:opacity-50 ${sizeCls} ${colorCls} ${props.class ?? ""}`}
     >
+      <If when={Boolean(props.icon)}>
+        <Icon
+          name={props.icon!}
+          size={props.size === "sm" ? 12.5 : 13.5}
+          color={variant === "primary" ? "#FFFFFF" : variant === "danger" ? "#F43F5E" : undefined}
+          tone={variant === "ghost" ? "secondary" : "primary"}
+        />
+      </If>
       <Text class={textCls}>{props.label}</Text>
+    </Button>
+  );
+}
+
+export function IconBtn(props: {
+  icon: IconName;
+  size?: number;
+  active?: boolean;
+  tone?: "primary" | "secondary" | "muted" | "accent" | "green" | "danger";
+  accessibilityLabel?: string;
+  onPress: () => void;
+  class?: string;
+}) {
+  return (
+    <Button
+      accessibilityLabel={props.accessibilityLabel}
+      onPress={props.onPress}
+      class={`h-[26px] w-[26px] items-center justify-center rounded-md active:scale-[0.94] ${
+        props.active
+          ? "bg-emerald-500/15"
+          : "bg-transparent hover:bg-zinc-900/7 dark:hover:bg-white/10"
+      } ${props.class ?? ""}`}
+    >
+      <Icon
+        name={props.icon}
+        size={props.size ?? 14}
+        tone={props.active ? "green" : (props.tone ?? "secondary")}
+      />
     </Button>
   );
 }
@@ -94,12 +134,21 @@ export function SwitchRow(props: {
   subtitle?: string;
   checked: boolean;
   green?: boolean;
+  compact?: boolean;
   onChange: () => void;
 }) {
+  const containerCls = props.compact
+    ? "flex-row items-center justify-between gap-2.5 px-0.5 py-1"
+    : "flex-row items-center justify-between gap-3 rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]";
+
   return (
-    <View class="flex-row items-center justify-between gap-3 rounded-xl border border-zinc-900/8 bg-white px-3 py-2.5 dark:border-white/8 dark:bg-[#14161D]">
+    <View class={containerCls}>
       <View class="flex-1 gap-0.5">
-        <Text class="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-100">{props.title}</Text>
+        <Text
+          class={`${props.compact ? "text-[12.5px] font-medium" : "text-[12.5px] font-semibold"} text-zinc-900 dark:text-zinc-100`}
+        >
+          {props.title}
+        </Text>
         <If when={Boolean(props.subtitle)}>
           <Text class="text-[11px] text-zinc-500 dark:text-zinc-400">{props.subtitle ?? ""}</Text>
         </If>
@@ -107,10 +156,10 @@ export function SwitchRow(props: {
       <Switch
         checked={props.checked}
         onChange={props.onChange}
-        trackClass={`h-5 w-9 rounded-full p-0.5 bg-zinc-300 dark:bg-zinc-700 ${
+        trackClass={`h-[18px] w-[32px] rounded-full p-[2px] bg-zinc-300/90 dark:bg-white/18 ${
           props.green ? "checked:bg-emerald-500" : "checked:bg-[#6C4DFF] dark:checked:bg-[#8E75FF]"
         }`}
-        thumbClass="h-4 w-4 rounded-full bg-white checked:translate-x-4"
+        thumbClass="h-[14px] w-[14px] rounded-full bg-white checked:translate-x-[14px]"
       />
     </View>
   );
@@ -122,15 +171,15 @@ export function Segmented(props: {
   onSelect: (id: string) => void;
 }) {
   return (
-    <View class="flex-row rounded-xl border border-zinc-900/10 bg-zinc-200/70 p-0.5 dark:border-white/10 dark:bg-[#101218]">
+    <View class="flex-row rounded-lg border border-zinc-900/8 bg-zinc-900/6 p-[2px] dark:border-white/10 dark:bg-white/8">
       <Each of={props.items} key={(it) => it.id}>
         {(item) => {
           const active = () => props.value === item().id;
           return (
             <Button
               onPress={() => props.onSelect(item().id)}
-              class={`flex-1 items-center justify-center rounded-lg px-2.5 py-1 ${
-                active() ? "bg-white dark:bg-[#232734]" : "bg-transparent"
+              class={`flex-1 items-center justify-center rounded-[6px] px-2 py-1 ${
+                active() ? "bg-white dark:bg-[#2A2F3D]" : "bg-transparent"
               }`}
             >
               <Text

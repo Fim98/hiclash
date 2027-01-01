@@ -5,6 +5,7 @@ import { t } from "nsh/i18n";
 import brandIcon from "../../assets/icon.png";
 import { activePage, formatSpeed, packageUpdate, snapshot } from "../store/appStore";
 import type { PageId } from "../types";
+import { Icon } from "../ui/icons";
 
 const NAV_ITEMS: { id: PageId; labelKey: "nav.overview" | "nav.proxies" | "nav.profiles" | "nav.cdn" | "nav.connections" | "nav.logs" | "nav.rules" | "nav.settings" }[] = [
   { id: "overview", labelKey: "nav.overview" },
@@ -69,11 +70,16 @@ export function Sidebar() {
                       : "hover:bg-zinc-900/5 dark:hover:bg-white/6"
                   }`}
                 >
-                  <View class="flex-row items-center gap-2">
+                  <View class="flex-row items-center gap-2.5">
                     <View
                       class={`h-3.5 w-1 rounded-full ${
                         current() ? "bg-[#6C4DFF] dark:bg-[#8E75FF]" : "bg-transparent"
                       }`}
+                    />
+                    <Icon
+                      name={item().id}
+                      size={14}
+                      tone={current() ? "accent" : "secondary"}
                     />
                     <Text
                       class={`text-[12.5px] ${
