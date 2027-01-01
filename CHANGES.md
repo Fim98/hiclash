@@ -1,3 +1,7 @@
+## hiclash v2.0.14
+
+- Verified end-to-end GitHub Actions Release build with strictly older delta base selection and Cargo caching.
+
 ## hiclash v2.0.13
 
 - Updated updater repository and release channel URLs to `Fim98/hiclash` following the repository rename.
