@@ -1,3 +1,8 @@
+## hiclash v2.0.7
+
+- Fixed dark-mode text, placeholder, and caret colors across all `<Input>` fields via shared `INPUT_CLS`.
+- Added missing `dark:text-zinc-400` variants in `TrayPopover` core info rows and boosted contrast for muted counters, indices, and dark-mode translucent surfaces (`Sidebar` and `TrayPopover`).
+
 ## hiclash v2.0.6
 
 - Completed full Chinese (`zh-CN`) and English (`en`) localization across all pages, tray popover, application menu, toasts, and updater status messages.

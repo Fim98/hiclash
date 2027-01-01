@@ -10,6 +10,9 @@ export const INTERACTIVE_TRANSITION: ViewStyle = {
   transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
 };
 
+export const INPUT_CLS =
+  "text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 caret-[#6C4DFF] dark:caret-[#A491FF]";
+
 export function Card(props: { class?: string; children?: JSX.Element } & Partial<ViewProps>) {
   return (
     <View
@@ -143,7 +146,7 @@ export function DelayPill(props: { ms: number | null }) {
   };
   const cls = () => {
     const ms = props.ms;
-    if (ms === null || ms <= 0) return "text-[11.5px] font-medium text-zinc-400 dark:text-zinc-500";
+    if (ms === null || ms <= 0) return "text-[11.5px] font-medium text-zinc-400 dark:text-zinc-400";
     if (ms < 80) return "text-[11.5px] font-semibold text-emerald-600 dark:text-emerald-400";
     if (ms < 160) return "text-[11.5px] font-semibold text-amber-600 dark:text-amber-400";
     return "text-[11.5px] font-semibold text-rose-600 dark:text-rose-400";

@@ -3,7 +3,7 @@ import { Input } from "nsh/base";
 import { t } from "nsh/i18n";
 import { HiclashCore } from "hiclash-native";
 import { connSearch, formatBytes, refreshSnapshot, snapshot } from "../store/appStore";
-import { Btn, Card, PageHeader, TABULAR_NUMS } from "../ui/primitives";
+import { Btn, Card, INPUT_CLS, PageHeader, TABULAR_NUMS } from "../ui/primitives";
 
 export function ConnectionsPage() {
   const filtered = () => {
@@ -28,7 +28,7 @@ export function ConnectionsPage() {
               value={connSearch()}
               onChange={(e) => connSearch.set(e.value)}
               placeholder={t("connections.search_placeholder")}
-              class="h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
+              class={`h-8 w-44 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26] ${INPUT_CLS}`}
             />
             <Btn
               label={t("connections.close_all")}

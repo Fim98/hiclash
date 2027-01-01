@@ -36,7 +36,7 @@ export function RulesPage() {
             {(rule) => (
               <View class="flex-row items-center justify-between gap-3 border-b border-zinc-900/6 py-2 dark:border-white/7">
                 <View class="flex-1 flex-row items-center gap-3">
-                  <Text class="w-9 text-[11.5px] text-zinc-400 dark:text-zinc-500" style={TABULAR_NUMS}>
+                  <Text class="w-9 text-[11.5px] text-zinc-500 dark:text-zinc-400" style={TABULAR_NUMS}>
                     {`#${rule().index}`}
                   </Text>
                   <Text class="w-28 text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">

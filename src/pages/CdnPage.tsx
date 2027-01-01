@@ -12,7 +12,7 @@ import {
   probeCdnPool,
   restoreCdnBackup,
 } from "../store/appStore";
-import { Btn, Card, DelayPill, PageHeader, TABULAR_NUMS } from "../ui/primitives";
+import { Btn, Card, DelayPill, INPUT_CLS, PageHeader, TABULAR_NUMS } from "../ui/primitives";
 
 const newHostInput = signal("");
 
@@ -47,7 +47,7 @@ export function CdnPage() {
             value={newHostInput()}
             onChange={(e) => newHostInput.set(e.value)}
             placeholder={t("cdn.add_placeholder")}
-            class="h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26]"
+            class={`h-9 flex-1 rounded-[10px] border border-zinc-900/10 bg-[#F6F7FB] px-3 text-[12.5px] dark:border-white/10 dark:bg-[#191C26] ${INPUT_CLS}`}
           />
           <Btn
             label={t("cdn.add_host")}
