@@ -64,9 +64,16 @@ export const packageUpdate = signal<PackageUpdate | null>(null);
 export const packageReady = signal<boolean>(false);
 export const appUpdate = signal<AppUpdate | null>(null);
 export const appUpdateReady = signal<boolean>(false);
+export const updateDismissed = signal<boolean>(false);
 export const updateBusy = signal<boolean>(false);
 export const updateProgress = signal<number>(0);
 export const updateStatusMsg = signal<string>("");
+
+export const readyUpdateVersion = computed(() => {
+  if (packageReady()) return packageUpdate()?.version ?? "";
+  if (appUpdateReady()) return appUpdate()?.version ?? "";
+  return null;
+});
 
 export const activeProfile = computed(() => {
   const s = snapshot();
@@ -109,6 +116,7 @@ export function formatUptime(secs: number): string {
 }
 
 let pollingHandle: ReturnType<typeof setInterval> | null = null;
+let updateCheckHandle: ReturnType<typeof setInterval> | null = null;
 let initialized = false;
 
 export async function refreshSnapshot() {
@@ -167,12 +175,20 @@ export function initStore() {
   setTimeout(() => {
     void checkAllUpdates(true);
   }, 8000);
+
+  updateCheckHandle = setInterval(() => {
+    void checkAllUpdates(true);
+  }, 4 * 60 * 60 * 1000);
 }
 
 export function disposeStore() {
   if (pollingHandle) {
     clearInterval(pollingHandle);
     pollingHandle = null;
+  }
+  if (updateCheckHandle) {
+    clearInterval(updateCheckHandle);
+    updateCheckHandle = null;
   }
 }
 
@@ -396,23 +412,36 @@ export async function checkAllUpdates(quiet = false) {
   if (updateBusy()) return;
   updateBusy.set(true);
   updateStatusMsg.set(quiet ? "" : t("toast.checking_updates"));
+  let shouldSilentDownload = false;
   try {
     const channel = updateChannel();
     const pkg = await checkForPackage({ locale: currentLang() });
     if (pkg) {
+      const isNew = packageUpdate()?.build !== pkg.build;
       packageUpdate.set(pkg);
+      if (isNew) {
+        packageReady.set(false);
+        updateDismissed.set(false);
+      }
       updateStatusMsg.set(t("toast.ota_found", { version: pkg.version, build: String(pkg.build) }));
+      shouldSilentDownload = quiet && !packageReady();
       return;
     }
     const upd = await checkForUpdate({
       channel: channel === "stable" ? undefined : channel,
       locale: currentLang(),
     });
+    const isNewApp = upd && appUpdate()?.version !== upd.version;
     appUpdate.set(upd);
     if (!upd && !quiet) {
       updateStatusMsg.set(t("toast.up_to_date"));
     } else if (upd) {
+      if (isNewApp) {
+        appUpdateReady.set(false);
+        updateDismissed.set(false);
+      }
       updateStatusMsg.set(t("toast.app_found", { version: upd.version }));
+      shouldSilentDownload = quiet && upd.canInstall && !appUpdateReady();
     }
   } catch (e) {
     if (!quiet) {
@@ -420,6 +449,9 @@ export async function checkAllUpdates(quiet = false) {
     }
   } finally {
     updateBusy.set(false);
+  }
+  if (shouldSilentDownload) {
+    void downloadAndPrepareUpdate();
   }
 }
 

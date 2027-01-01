@@ -7,13 +7,14 @@ import {
   activateProfile,
   activePage,
   activeProfile,
+  applyReadyUpdate,
   copiedEnv,
   copyProxyEnvCmd,
   formatSpeed,
   mainWindowOpen,
-  packageUpdate,
   popoverGroup,
   popoverRoute,
+  readyUpdateVersion,
   setRoutingMode,
   snapshot,
   switchProxyNode,
@@ -21,6 +22,7 @@ import {
   toggleCoreRunning,
   toggleSystemProxy,
   toggleTunMode,
+  updateDismissed,
 } from "../store/appStore";
 import { Icon } from "../ui/icons";
 import {
@@ -89,13 +91,35 @@ export function TrayPopover() {
               </View>
             </Button>
 
-            <Btn
-              label={t("common.main_window")}
-              icon="window"
-              variant="ghost"
-              size="sm"
-              onPress={() => openMain("overview")}
-            />
+            <View class="flex-row items-center gap-1.5">
+              <If when={readyUpdateVersion() !== null && !updateDismissed()}>
+                <View
+                  class="flex-row items-center rounded-full bg-[#6C4DFF] pl-2 pr-1 py-0.5 dark:bg-[#8E75FF]"
+                  style={SQUIRCLE}
+                >
+                  <Button
+                    onPress={() => void applyReadyUpdate(false)}
+                    class="active:opacity-75"
+                  >
+                    <Text class="text-[11px] font-semibold text-white">{t("tray.update_pill")}</Text>
+                  </Button>
+                  <Button
+                    accessibilityLabel={t("common.close")}
+                    onPress={() => updateDismissed.set(true)}
+                    class="ml-1 h-4 w-4 items-center justify-center rounded-full hover:bg-white/20 active:opacity-70"
+                  >
+                    <Text class="text-[11px] font-semibold text-white/90">×</Text>
+                  </Button>
+                </View>
+              </If>
+              <Btn
+                label={t("common.main_window")}
+                icon="window"
+                variant="ghost"
+                size="sm"
+                onPress={() => openMain("overview")}
+              />
+            </View>
           </View>
 
           {/* Port & Live Speed + Copy Icon */}
@@ -206,20 +230,6 @@ export function TrayPopover() {
               </View>
             </Button>
           </View>
-
-          {/* OTA Ready Banner */}
-          <If when={Boolean(packageUpdate())}>
-            <Button
-              onPress={() => openMain("settings")}
-              class="flex-row items-center justify-between border-b border-[#6C4DFF]/15 bg-[#6C4DFF]/10 px-3.5 py-2 hover:bg-[#6C4DFF]/15"
-              style={INTERACTIVE_TRANSITION}
-            >
-              <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]" style={TABULAR_NUMS}>
-                {t("tray.ota_ready", { version: packageUpdate()?.version ?? "" })}
-              </Text>
-              <Text class="text-[11.5px] font-semibold text-[#6C4DFF] dark:text-[#A491FF]">{t("tray.upgrade")}</Text>
-            </Button>
-          </If>
 
           {/* Compact Footer Actions */}
           <View class="flex-row items-center justify-between px-2 py-1.5">

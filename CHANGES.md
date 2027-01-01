@@ -1,3 +1,8 @@
+## hiclash v2.0.12
+
+- Enabled periodic background update checks (on launch + every 4h) and silent download/verification for both OTA patches and binary updates.
+- Replaced the bottom OTA banner in `TrayPopover` with a minimal dismissible `"更新"` capsule (`×` to dismiss, click to install & restart).
+
 ## hiclash v2.0.11
 
 - Removed the redundant Quick Panel button from the main window header strip.
