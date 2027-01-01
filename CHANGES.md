@@ -1,3 +1,7 @@
+## hiclash v2.0.8
+
+- Temporarily removed the read-only Rules page from sidebar navigation to keep the desktop shell focused (Mihomo's underlying routing rule engine remains unchanged).
+
 ## hiclash v2.0.7
 
 - Fixed dark-mode text, placeholder, and caret colors across all `<Input>` fields via shared `INPUT_CLS`.

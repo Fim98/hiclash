@@ -8,14 +8,13 @@ import type { PageId } from "../types";
 import { Icon } from "../ui/icons";
 import { INTERACTIVE_TRANSITION, SQUIRCLE, TABULAR_NUMS } from "../ui/primitives";
 
-const NAV_ITEMS: { id: PageId; labelKey: "nav.overview" | "nav.proxies" | "nav.profiles" | "nav.cdn" | "nav.connections" | "nav.logs" | "nav.rules" | "nav.settings" }[] = [
+const NAV_ITEMS: { id: PageId; labelKey: "nav.overview" | "nav.proxies" | "nav.profiles" | "nav.cdn" | "nav.connections" | "nav.logs" | "nav.settings" }[] = [
   { id: "overview", labelKey: "nav.overview" },
   { id: "proxies", labelKey: "nav.proxies" },
   { id: "profiles", labelKey: "nav.profiles" },
   { id: "cdn", labelKey: "nav.cdn" },
   { id: "connections", labelKey: "nav.connections" },
   { id: "logs", labelKey: "nav.logs" },
-  { id: "rules", labelKey: "nav.rules" },
   { id: "settings", labelKey: "nav.settings" },
 ];
 
